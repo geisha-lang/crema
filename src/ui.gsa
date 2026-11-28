@@ -66,7 +66,7 @@ pub data BoxStyle {
 
 pub type StyleMod = BoxStyle -> BoxStyle
 
-pub def defaultBoxStyle(): BoxStyle = MkBoxStyle {
+pub verified def defaultBoxStyle(): BoxStyle = MkBoxStyle {
     bsWidth: SizeFit,
     bsHeight: SizeFit,
     bsMinW: 0.0,
@@ -91,7 +91,7 @@ pub def defaultBoxStyle(): BoxStyle = MkBoxStyle {
     bsClip: false,
 }
 
-pub def applyStyles(mods: List StyleMod): BoxStyle = {
+pub verified def applyStyles(mods: List StyleMod): BoxStyle = {
     let cur = cellNew(mods);
     let st = cellNew(defaultBoxStyle());
     while (match cellGet(cur) { Nil -> false, _ -> true }) {
@@ -106,7 +106,7 @@ pub def applyStyles(mods: List StyleMod): BoxStyle = {
     cellGet(st)
 }
 
-pub def wFit(): StyleMod = (s) -> MkBoxStyle {
+pub verified def wFit(): StyleMod = (s) -> MkBoxStyle {
     bsWidth: SizeFit, bsHeight: s.bsHeight, bsMinW: s.bsMinW, bsMinH: s.bsMinH, bsMaxW: s.bsMaxW, bsMaxH: s.bsMaxH,
     bsPadT: s.bsPadT, bsPadR: s.bsPadR, bsPadB: s.bsPadB, bsPadL: s.bsPadL, bsGap: s.bsGap,
     bsAlignX: s.bsAlignX, bsAlignY: s.bsAlignY, bsFillTop: s.bsFillTop, bsFillBot: s.bsFillBot,
@@ -115,7 +115,7 @@ pub def wFit(): StyleMod = (s) -> MkBoxStyle {
     bsClip: s.bsClip,
 }
 
-pub def hFit(): StyleMod = (s) -> MkBoxStyle {
+pub verified def hFit(): StyleMod = (s) -> MkBoxStyle {
     bsWidth: s.bsWidth, bsHeight: SizeFit, bsMinW: s.bsMinW, bsMinH: s.bsMinH, bsMaxW: s.bsMaxW, bsMaxH: s.bsMaxH,
     bsPadT: s.bsPadT, bsPadR: s.bsPadR, bsPadB: s.bsPadB, bsPadL: s.bsPadL, bsGap: s.bsGap,
     bsAlignX: s.bsAlignX, bsAlignY: s.bsAlignY, bsFillTop: s.bsFillTop, bsFillBot: s.bsFillBot,
@@ -124,7 +124,7 @@ pub def hFit(): StyleMod = (s) -> MkBoxStyle {
     bsClip: s.bsClip,
 }
 
-pub def wFixed(px: Float): StyleMod = (s) -> MkBoxStyle {
+pub verified def wFixed(px: Float): StyleMod = (s) -> MkBoxStyle {
     bsWidth: SizeFixed(maxFloat(0.0, px)), bsHeight: s.bsHeight, bsMinW: s.bsMinW, bsMinH: s.bsMinH, bsMaxW: s.bsMaxW, bsMaxH: s.bsMaxH,
     bsPadT: s.bsPadT, bsPadR: s.bsPadR, bsPadB: s.bsPadB, bsPadL: s.bsPadL, bsGap: s.bsGap,
     bsAlignX: s.bsAlignX, bsAlignY: s.bsAlignY, bsFillTop: s.bsFillTop, bsFillBot: s.bsFillBot,
@@ -133,7 +133,7 @@ pub def wFixed(px: Float): StyleMod = (s) -> MkBoxStyle {
     bsClip: s.bsClip,
 }
 
-pub def hFixed(px: Float): StyleMod = (s) -> MkBoxStyle {
+pub verified def hFixed(px: Float): StyleMod = (s) -> MkBoxStyle {
     bsWidth: s.bsWidth, bsHeight: SizeFixed(maxFloat(0.0, px)), bsMinW: s.bsMinW, bsMinH: s.bsMinH, bsMaxW: s.bsMaxW, bsMaxH: s.bsMaxH,
     bsPadT: s.bsPadT, bsPadR: s.bsPadR, bsPadB: s.bsPadB, bsPadL: s.bsPadL, bsGap: s.bsGap,
     bsAlignX: s.bsAlignX, bsAlignY: s.bsAlignY, bsFillTop: s.bsFillTop, bsFillBot: s.bsFillBot,
@@ -142,9 +142,9 @@ pub def hFixed(px: Float): StyleMod = (s) -> MkBoxStyle {
     bsClip: s.bsClip,
 }
 
-pub def fixedSize(w: Float, h: Float): StyleMod = (s) -> hFixed(h)(wFixed(w)(s))
+pub verified def fixedSize(w: Float, h: Float): StyleMod = (s) -> hFixed(h)(wFixed(w)(s))
 
-pub def wGrow(weight: Float): StyleMod = (s) -> MkBoxStyle {
+pub verified def wGrow(weight: Float): StyleMod = (s) -> MkBoxStyle {
     bsWidth: SizeGrow(maxFloat(0.001, weight)), bsHeight: s.bsHeight, bsMinW: s.bsMinW, bsMinH: s.bsMinH, bsMaxW: s.bsMaxW, bsMaxH: s.bsMaxH,
     bsPadT: s.bsPadT, bsPadR: s.bsPadR, bsPadB: s.bsPadB, bsPadL: s.bsPadL, bsGap: s.bsGap,
     bsAlignX: s.bsAlignX, bsAlignY: s.bsAlignY, bsFillTop: s.bsFillTop, bsFillBot: s.bsFillBot,
@@ -153,7 +153,7 @@ pub def wGrow(weight: Float): StyleMod = (s) -> MkBoxStyle {
     bsClip: s.bsClip,
 }
 
-pub def hGrow(weight: Float): StyleMod = (s) -> MkBoxStyle {
+pub verified def hGrow(weight: Float): StyleMod = (s) -> MkBoxStyle {
     bsWidth: s.bsWidth, bsHeight: SizeGrow(maxFloat(0.001, weight)), bsMinW: s.bsMinW, bsMinH: s.bsMinH, bsMaxW: s.bsMaxW, bsMaxH: s.bsMaxH,
     bsPadT: s.bsPadT, bsPadR: s.bsPadR, bsPadB: s.bsPadB, bsPadL: s.bsPadL, bsGap: s.bsGap,
     bsAlignX: s.bsAlignX, bsAlignY: s.bsAlignY, bsFillTop: s.bsFillTop, bsFillBot: s.bsFillBot,
@@ -162,9 +162,9 @@ pub def hGrow(weight: Float): StyleMod = (s) -> MkBoxStyle {
     bsClip: s.bsClip,
 }
 
-pub def fillSpace(): StyleMod = (s) -> hGrow(1.0)(wGrow(1.0)(s))
+pub verified def fillSpace(): StyleMod = (s) -> hGrow(1.0)(wGrow(1.0)(s))
 
-pub def wPct(pct01: Float): StyleMod = (s) -> MkBoxStyle {
+pub verified def wPct(pct01: Float): StyleMod = (s) -> MkBoxStyle {
     bsWidth: SizePercent(clamp01(pct01)), bsHeight: s.bsHeight, bsMinW: s.bsMinW, bsMinH: s.bsMinH, bsMaxW: s.bsMaxW, bsMaxH: s.bsMaxH,
     bsPadT: s.bsPadT, bsPadR: s.bsPadR, bsPadB: s.bsPadB, bsPadL: s.bsPadL, bsGap: s.bsGap,
     bsAlignX: s.bsAlignX, bsAlignY: s.bsAlignY, bsFillTop: s.bsFillTop, bsFillBot: s.bsFillBot,
@@ -173,7 +173,7 @@ pub def wPct(pct01: Float): StyleMod = (s) -> MkBoxStyle {
     bsClip: s.bsClip,
 }
 
-pub def hPct(pct01: Float): StyleMod = (s) -> MkBoxStyle {
+pub verified def hPct(pct01: Float): StyleMod = (s) -> MkBoxStyle {
     bsWidth: s.bsWidth, bsHeight: SizePercent(clamp01(pct01)), bsMinW: s.bsMinW, bsMinH: s.bsMinH, bsMaxW: s.bsMaxW, bsMaxH: s.bsMaxH,
     bsPadT: s.bsPadT, bsPadR: s.bsPadR, bsPadB: s.bsPadB, bsPadL: s.bsPadL, bsGap: s.bsGap,
     bsAlignX: s.bsAlignX, bsAlignY: s.bsAlignY, bsFillTop: s.bsFillTop, bsFillBot: s.bsFillBot,
@@ -182,7 +182,7 @@ pub def hPct(pct01: Float): StyleMod = (s) -> MkBoxStyle {
     bsClip: s.bsClip,
 }
 
-pub def minW(px: Float): StyleMod = (s) -> MkBoxStyle {
+pub verified def minW(px: Float): StyleMod = (s) -> MkBoxStyle {
     bsWidth: s.bsWidth, bsHeight: s.bsHeight, bsMinW: maxFloat(0.0, px), bsMinH: s.bsMinH, bsMaxW: s.bsMaxW, bsMaxH: s.bsMaxH,
     bsPadT: s.bsPadT, bsPadR: s.bsPadR, bsPadB: s.bsPadB, bsPadL: s.bsPadL, bsGap: s.bsGap,
     bsAlignX: s.bsAlignX, bsAlignY: s.bsAlignY, bsFillTop: s.bsFillTop, bsFillBot: s.bsFillBot,
@@ -191,7 +191,7 @@ pub def minW(px: Float): StyleMod = (s) -> MkBoxStyle {
     bsClip: s.bsClip,
 }
 
-pub def minH(px: Float): StyleMod = (s) -> MkBoxStyle {
+pub verified def minH(px: Float): StyleMod = (s) -> MkBoxStyle {
     bsWidth: s.bsWidth, bsHeight: s.bsHeight, bsMinW: s.bsMinW, bsMinH: maxFloat(0.0, px), bsMaxW: s.bsMaxW, bsMaxH: s.bsMaxH,
     bsPadT: s.bsPadT, bsPadR: s.bsPadR, bsPadB: s.bsPadB, bsPadL: s.bsPadL, bsGap: s.bsGap,
     bsAlignX: s.bsAlignX, bsAlignY: s.bsAlignY, bsFillTop: s.bsFillTop, bsFillBot: s.bsFillBot,
@@ -200,7 +200,7 @@ pub def minH(px: Float): StyleMod = (s) -> MkBoxStyle {
     bsClip: s.bsClip,
 }
 
-pub def maxH(px: Float): StyleMod = (s) -> MkBoxStyle {
+pub verified def maxH(px: Float): StyleMod = (s) -> MkBoxStyle {
     bsWidth: s.bsWidth, bsHeight: s.bsHeight, bsMinW: s.bsMinW, bsMinH: s.bsMinH, bsMaxW: s.bsMaxW, bsMaxH: maxFloat(0.0, px),
     bsPadT: s.bsPadT, bsPadR: s.bsPadR, bsPadB: s.bsPadB, bsPadL: s.bsPadL, bsGap: s.bsGap,
     bsAlignX: s.bsAlignX, bsAlignY: s.bsAlignY, bsFillTop: s.bsFillTop, bsFillBot: s.bsFillBot,
@@ -209,7 +209,7 @@ pub def maxH(px: Float): StyleMod = (s) -> MkBoxStyle {
     bsClip: s.bsClip,
 }
 
-pub def maxW(px: Float): StyleMod = (s) -> MkBoxStyle {
+pub verified def maxW(px: Float): StyleMod = (s) -> MkBoxStyle {
     bsWidth: s.bsWidth, bsHeight: s.bsHeight, bsMinW: s.bsMinW, bsMinH: s.bsMinH, bsMaxW: maxFloat(0.0, px), bsMaxH: s.bsMaxH,
     bsPadT: s.bsPadT, bsPadR: s.bsPadR, bsPadB: s.bsPadB, bsPadL: s.bsPadL, bsGap: s.bsGap,
     bsAlignX: s.bsAlignX, bsAlignY: s.bsAlignY, bsFillTop: s.bsFillTop, bsFillBot: s.bsFillBot,
@@ -218,7 +218,7 @@ pub def maxW(px: Float): StyleMod = (s) -> MkBoxStyle {
     bsClip: s.bsClip,
 }
 
-pub def padTRBL(t: Float, r: Float, b: Float, l: Float): StyleMod = (s) -> MkBoxStyle {
+pub verified def padTRBL(t: Float, r: Float, b: Float, l: Float): StyleMod = (s) -> MkBoxStyle {
     bsWidth: s.bsWidth, bsHeight: s.bsHeight, bsMinW: s.bsMinW, bsMinH: s.bsMinH, bsMaxW: s.bsMaxW, bsMaxH: s.bsMaxH,
     bsPadT: maxFloat(0.0, t), bsPadR: maxFloat(0.0, r), bsPadB: maxFloat(0.0, b), bsPadL: maxFloat(0.0, l), bsGap: s.bsGap,
     bsAlignX: s.bsAlignX, bsAlignY: s.bsAlignY, bsFillTop: s.bsFillTop, bsFillBot: s.bsFillBot,
@@ -227,10 +227,10 @@ pub def padTRBL(t: Float, r: Float, b: Float, l: Float): StyleMod = (s) -> MkBox
     bsClip: s.bsClip,
 }
 
-pub def padXY(px: Float, py: Float): StyleMod = padTRBL(py, px, py, px)
-pub def pad(p: Float): StyleMod = padTRBL(p, p, p, p)
+pub verified def padXY(px: Float, py: Float): StyleMod = padTRBL(py, px, py, px)
+pub verified def pad(p: Float): StyleMod = padTRBL(p, p, p, p)
 
-pub def gap(g: Float): StyleMod = (s) -> MkBoxStyle {
+pub verified def gap(g: Float): StyleMod = (s) -> MkBoxStyle {
     bsWidth: s.bsWidth, bsHeight: s.bsHeight, bsMinW: s.bsMinW, bsMinH: s.bsMinH, bsMaxW: s.bsMaxW, bsMaxH: s.bsMaxH,
     bsPadT: s.bsPadT, bsPadR: s.bsPadR, bsPadB: s.bsPadB, bsPadL: s.bsPadL, bsGap: maxFloat(0.0, g),
     bsAlignX: s.bsAlignX, bsAlignY: s.bsAlignY, bsFillTop: s.bsFillTop, bsFillBot: s.bsFillBot,
@@ -239,7 +239,7 @@ pub def gap(g: Float): StyleMod = (s) -> MkBoxStyle {
     bsClip: s.bsClip,
 }
 
-pub def alignX(ax: AlignItems): StyleMod = (s) -> MkBoxStyle {
+pub verified def alignX(ax: AlignItems): StyleMod = (s) -> MkBoxStyle {
     bsWidth: s.bsWidth, bsHeight: s.bsHeight, bsMinW: s.bsMinW, bsMinH: s.bsMinH, bsMaxW: s.bsMaxW, bsMaxH: s.bsMaxH,
     bsPadT: s.bsPadT, bsPadR: s.bsPadR, bsPadB: s.bsPadB, bsPadL: s.bsPadL, bsGap: s.bsGap,
     bsAlignX: ax, bsAlignY: s.bsAlignY, bsFillTop: s.bsFillTop, bsFillBot: s.bsFillBot,
@@ -248,7 +248,7 @@ pub def alignX(ax: AlignItems): StyleMod = (s) -> MkBoxStyle {
     bsClip: s.bsClip,
 }
 
-pub def alignY(ay: AlignItems): StyleMod = (s) -> MkBoxStyle {
+pub verified def alignY(ay: AlignItems): StyleMod = (s) -> MkBoxStyle {
     bsWidth: s.bsWidth, bsHeight: s.bsHeight, bsMinW: s.bsMinW, bsMinH: s.bsMinH, bsMaxW: s.bsMaxW, bsMaxH: s.bsMaxH,
     bsPadT: s.bsPadT, bsPadR: s.bsPadR, bsPadB: s.bsPadB, bsPadL: s.bsPadL, bsGap: s.bsGap,
     bsAlignX: s.bsAlignX, bsAlignY: ay, bsFillTop: s.bsFillTop, bsFillBot: s.bsFillBot,
@@ -257,9 +257,9 @@ pub def alignY(ay: AlignItems): StyleMod = (s) -> MkBoxStyle {
     bsClip: s.bsClip,
 }
 
-pub def centerContent(): StyleMod = (s) -> alignY(AlignMid)(alignX(AlignMid)(s))
+pub verified def centerContent(): StyleMod = (s) -> alignY(AlignMid)(alignX(AlignMid)(s))
 
-pub def bgGrad(topCol: Color, botCol: Color): StyleMod = (s) -> MkBoxStyle {
+pub verified def bgGrad(topCol: Color, botCol: Color): StyleMod = (s) -> MkBoxStyle {
     bsWidth: s.bsWidth, bsHeight: s.bsHeight, bsMinW: s.bsMinW, bsMinH: s.bsMinH, bsMaxW: s.bsMaxW, bsMaxH: s.bsMaxH,
     bsPadT: s.bsPadT, bsPadR: s.bsPadR, bsPadB: s.bsPadB, bsPadL: s.bsPadL, bsGap: s.bsGap,
     bsAlignX: s.bsAlignX, bsAlignY: s.bsAlignY, bsFillTop: topCol, bsFillBot: botCol,
@@ -268,9 +268,9 @@ pub def bgGrad(topCol: Color, botCol: Color): StyleMod = (s) -> MkBoxStyle {
     bsClip: s.bsClip,
 }
 
-pub def bg(col: Color): StyleMod = bgGrad(col, col)
+pub verified def bg(col: Color): StyleMod = bgGrad(col, col)
 
-pub def border(width: Float, col: Color): StyleMod = (s) -> MkBoxStyle {
+pub verified def border(width: Float, col: Color): StyleMod = (s) -> MkBoxStyle {
     bsWidth: s.bsWidth, bsHeight: s.bsHeight, bsMinW: s.bsMinW, bsMinH: s.bsMinH, bsMaxW: s.bsMaxW, bsMaxH: s.bsMaxH,
     bsPadT: s.bsPadT, bsPadR: s.bsPadR, bsPadB: s.bsPadB, bsPadL: s.bsPadL, bsGap: s.bsGap,
     bsAlignX: s.bsAlignX, bsAlignY: s.bsAlignY, bsFillTop: s.bsFillTop, bsFillBot: s.bsFillBot,
@@ -279,7 +279,7 @@ pub def border(width: Float, col: Color): StyleMod = (s) -> MkBoxStyle {
     bsClip: s.bsClip,
 }
 
-pub def rounded(r: Float): StyleMod = (s) -> MkBoxStyle {
+pub verified def rounded(r: Float): StyleMod = (s) -> MkBoxStyle {
     bsWidth: s.bsWidth, bsHeight: s.bsHeight, bsMinW: s.bsMinW, bsMinH: s.bsMinH, bsMaxW: s.bsMaxW, bsMaxH: s.bsMaxH,
     bsPadT: s.bsPadT, bsPadR: s.bsPadR, bsPadB: s.bsPadB, bsPadL: s.bsPadL, bsGap: s.bsGap,
     bsAlignX: s.bsAlignX, bsAlignY: s.bsAlignY, bsFillTop: s.bsFillTop, bsFillBot: s.bsFillBot,
@@ -288,7 +288,7 @@ pub def rounded(r: Float): StyleMod = (s) -> MkBoxStyle {
     bsClip: s.bsClip,
 }
 
-pub def shadow(offsetY: Float, blur: Float, col: Color): StyleMod = (s) -> MkBoxStyle {
+pub verified def shadow(offsetY: Float, blur: Float, col: Color): StyleMod = (s) -> MkBoxStyle {
     bsWidth: s.bsWidth, bsHeight: s.bsHeight, bsMinW: s.bsMinW, bsMinH: s.bsMinH, bsMaxW: s.bsMaxW, bsMaxH: s.bsMaxH,
     bsPadT: s.bsPadT, bsPadR: s.bsPadR, bsPadB: s.bsPadB, bsPadL: s.bsPadL, bsGap: s.bsGap,
     bsAlignX: s.bsAlignX, bsAlignY: s.bsAlignY, bsFillTop: s.bsFillTop, bsFillBot: s.bsFillBot,
@@ -297,7 +297,7 @@ pub def shadow(offsetY: Float, blur: Float, col: Color): StyleMod = (s) -> MkBox
     bsClip: s.bsClip,
 }
 
-pub def clipped(on: Bool): StyleMod = (s) -> MkBoxStyle {
+pub verified def clipped(on: Bool): StyleMod = (s) -> MkBoxStyle {
     bsWidth: s.bsWidth, bsHeight: s.bsHeight, bsMinW: s.bsMinW, bsMinH: s.bsMinH, bsMaxW: s.bsMaxW, bsMaxH: s.bsMaxH,
     bsPadT: s.bsPadT, bsPadR: s.bsPadR, bsPadB: s.bsPadB, bsPadL: s.bsPadL, bsGap: s.bsGap,
     bsAlignX: s.bsAlignX, bsAlignY: s.bsAlignY, bsFillTop: s.bsFillTop, bsFillBot: s.bsFillBot,
@@ -327,7 +327,7 @@ pub data Theme {
     },
 }
 
-pub def themeLight(): Theme = MkTheme {
+pub verified def themeLight(): Theme = MkTheme {
     thBgTop: hexColor("#f8fafc"),
     thBgMid: hexColor("#f1f5f9"),
     thBgBot: hexColor("#e2e8f0"),
@@ -346,7 +346,7 @@ pub def themeLight(): Theme = MkTheme {
     thScrollThumb: rgba(100, 116, 139, 128),
 }
 
-pub def themeDark(): Theme = MkTheme {
+pub verified def themeDark(): Theme = MkTheme {
     thBgTop: hexColor("#0f172a"),
     thBgMid: hexColor("#111827"),
     thBgBot: hexColor("#0b1120"),
@@ -378,7 +378,7 @@ pub data CanvasHit msg {
     },
 }
 
-pub def canvasHit(r: Rect, key: String, cursor: String, actionMsg: msg): CanvasHit msg =
+pub verified def canvasHit(r: Rect, key: String, cursor: String, actionMsg: msg): CanvasHit msg =
     MkCanvasHit { chRect: r, chKey: key, chCursor: cursor, chMsg: actionMsg }
 
 pub data Element msg {
@@ -406,7 +406,7 @@ pub data Element msg {
     ElScroll(String, Bool, BoxStyle, Element msg),
 }
 
-pub def mapElement(f: a -> b, el: Element a): Element b = match el {
+pub verified def mapElement(f: a -> b, el: Element a): Element b = match el {
     ElEmpty -> ElEmpty,
     ElSpacer(w, h, g) -> ElSpacer(w, h, g),
     ElText(fn, col, al, s) -> ElText(fn, col, al, s),
@@ -454,14 +454,14 @@ instance Functor Element {
 // 3. Ergonomic Widget & Container Constructors
 // ============================================================================
 
-pub def emptyEl(): Element msg = ElEmpty
-pub def spacer(w: Float, h: Float): Element msg = ElSpacer(w, h, 0.0)
-pub def growSpacer(): Element msg = ElSpacer(0.0, 0.0, 1.0)
+pub verified def emptyEl(): Element msg = ElEmpty
+pub verified def spacer(w: Float, h: Float): Element msg = ElSpacer(w, h, 0.0)
+pub verified def growSpacer(): Element msg = ElSpacer(0.0, 0.0, 1.0)
 
-pub def box(mods: List StyleMod, child: Element msg): Element msg =
+pub verified def box(mods: List StyleMod, child: Element msg): Element msg =
     ElBox(applyStyles(mods), child)
 
-pub def card(theme: Theme, mods: List StyleMod, children: List (Element msg)): Element msg = {
+pub verified def card(theme: Theme, mods: List StyleMod, children: List (Element msg)): Element msg = {
     let baseMods: List StyleMod = [
         bgGrad(theme.thSurfaceTop, theme.thSurfaceBot),
         border(1.0, theme.thBorder),
@@ -473,46 +473,46 @@ pub def card(theme: Theme, mods: List StyleMod, children: List (Element msg)): E
     ElCol(applyStyles(listAppend(baseMods, mods)), children)
 }
 
-pub def row(mods: List StyleMod, children: List (Element msg)): Element msg =
+pub verified def row(mods: List StyleMod, children: List (Element msg)): Element msg =
     ElRow(applyStyles(mods), children)
 
-pub def wrapRow(mods: List StyleMod, rowGap: Float, children: List (Element msg)): Element msg =
+pub verified def wrapRow(mods: List StyleMod, rowGap: Float, children: List (Element msg)): Element msg =
     ElWrapRow(applyStyles(mods), maxFloat(0.0, rowGap), children)
 
-pub def col(mods: List StyleMod, children: List (Element msg)): Element msg =
+pub verified def col(mods: List StyleMod, children: List (Element msg)): Element msg =
     ElCol(applyStyles(mods), children)
 
-pub def zstack(mods: List StyleMod, children: List (Element msg)): Element msg =
+pub verified def zstack(mods: List StyleMod, children: List (Element msg)): Element msg =
     ElZStack(applyStyles(mods), children)
 
-pub def scrollView(scrollId: String, mods: List StyleMod, child: Element msg): Element msg =
+pub verified def scrollView(scrollId: String, mods: List StyleMod, child: Element msg): Element msg =
     ElScroll(scrollId, false, applyStyles(mods), child)
 
-pub def scrollViewSticky(scrollId: String, mods: List StyleMod, child: Element msg): Element msg =
+pub verified def scrollViewSticky(scrollId: String, mods: List StyleMod, child: Element msg): Element msg =
     ElScroll(scrollId, true, applyStyles(mods), child)
 
-pub def textAligned(font: FontSpec, align: TextAlign, col: Color, txt: String): Element msg =
+pub verified def textAligned(font: FontSpec, align: TextAlign, col: Color, txt: String): Element msg =
     ElText(font, col, align, txt)
 
-pub def label(font: FontSpec, col: Color, txt: String): Element msg =
+pub verified def label(font: FontSpec, col: Color, txt: String): Element msg =
     ElText(font, col, AlignLeft, txt)
 
-pub def heading(theme: Theme, size: Float, txt: String): Element msg =
+pub verified def heading(theme: Theme, size: Float, txt: String): Element msg =
     ElText(fontSerif(size, 700), theme.thInk, AlignLeft, txt)
 
-pub def mutedText(theme: Theme, size: Float, txt: String): Element msg =
+pub verified def mutedText(theme: Theme, size: Float, txt: String): Element msg =
     ElText(fontSans(size, 500), theme.thMuted, AlignLeft, txt)
 
-pub def paragraph(font: FontSpec, lineHeight: Float, col: Color, txt: String): Element msg =
+pub verified def paragraph(font: FontSpec, lineHeight: Float, col: Color, txt: String): Element msg =
     ElParagraph(font, lineHeight, col, txt)
 
-pub def badge(txt: String, fg: Color, bgCol: Color, bdCol: Color): Element msg =
+pub verified def badge(txt: String, fg: Color, bgCol: Color, bdCol: Color): Element msg =
     ElBox(
         applyStyles([padXY(8.0, 3.0), bg(bgCol), border(0.8, bdCol), rounded(3.0)]),
         ElText(fontSans(11.0, 600), fg, AlignCenter, txt)
     )
 
-pub def progressBar(
+pub verified def progressBar(
     mods: List StyleMod,
     ratio: Float,
     trailRatio: Float,
@@ -526,10 +526,10 @@ pub def progressBar(
     ElProgressBar(applyStyles(listAppend(base, mods)), ratio, trailRatio, fillStart, fillEnd, trailCol, trackCol, rightLabel)
 }
 
-pub def imageBox(imgKey: String, w: Float, h: Float, radius: Float): Element msg =
+pub verified def imageBox(imgKey: String, w: Float, h: Float, radius: Float): Element msg =
     ElImage(applyStyles([fixedSize(w, h), rounded(radius)]), imgKey, 1.0)
 
-pub def button(theme: Theme, btnKey: String, labelTxt: String, mOnClick: Option msg): Element msg = {
+pub verified def button(theme: Theme, btnKey: String, labelTxt: String, mOnClick: Option msg): Element msg = {
     let disabled = match mOnClick { None -> true, Some(_) -> false };
     let baseFill = if (disabled) withAlpha(theme.thSurfaceTop, 0.45) else theme.thPrimary;
     let hovFill = if (disabled) baseFill else theme.thPrimaryHover;
@@ -539,7 +539,7 @@ pub def button(theme: Theme, btnKey: String, labelTxt: String, mOnClick: Option 
     ElButton(btnKey, norm, hov, fontSans(13.0, 600), fg, labelTxt, mOnClick)
 }
 
-pub def outlineButton(theme: Theme, btnKey: String, active: Bool, labelTxt: String, mOnClick: Option msg): Element msg = {
+pub verified def outlineButton(theme: Theme, btnKey: String, active: Bool, labelTxt: String, mOnClick: Option msg): Element msg = {
     let disabled = match mOnClick { None -> true, Some(_) -> false };
     let normBg = if (active) theme.thInk else theme.thSurfaceTop;
     let hovBg = if (active) theme.thInk else theme.thSurfaceBot;
@@ -551,7 +551,7 @@ pub def outlineButton(theme: Theme, btnKey: String, active: Bool, labelTxt: Stri
     ElButton(btnKey, norm, hov, fontSans(12.5, 600), fg, labelTxt, mOnClick)
 }
 
-pub def interactive(
+pub verified def interactive(
     hitKey: String,
     normalMods: List StyleMod,
     hoverMods: List StyleMod,
@@ -564,7 +564,7 @@ pub def interactive(
     ElInteractive(hitKey, norm, hov, cur, mOnClick, child)
 }
 
-pub def textInput(
+pub verified def textInput(
     theme: Theme,
     inputId: String,
     mods: List StyleMod,
@@ -591,7 +591,7 @@ pub def textInput(
     )
 }
 
-pub def styledButton(
+pub verified def styledButton(
     btnKey: String,
     normalMods: List StyleMod,
     hoverMods: List StyleMod,
@@ -605,13 +605,13 @@ pub def styledButton(
     ElButton(btnKey, norm, hov, font, fgCol, labelTxt, mOnClick)
 }
 
-pub def canvasStage(
+pub verified def canvasStage(
     mods: List StyleMod,
     renderFn: (Rect, Vec2, DrawList) -> List (CanvasHit msg)
 ): Element msg =
     ElCanvas(applyStyles(mods), renderFn)
 
-pub def canvasInteractive(
+pub verified def canvasInteractive(
     mods: List StyleMod,
     mOnDrag: Option ((Rect, Vec2, Vec2) -> msg),
     mOnWheel: Option ((Rect, Vec2, Float) -> msg),
@@ -638,7 +638,7 @@ pub data PlacedHitbox msg {
     },
 }
 
-pub def scrollPinnedSentinel(): Float = 9999999.0
+pub verified def scrollPinnedSentinel(): Float = 9999999.0
 
 pub data PlacedScroll {
     MkPlacedScroll {
@@ -685,12 +685,12 @@ pub data UiRenderOutput msg {
     },
 }
 
-def growWeightOf(sz: AxisSize): Float = match sz {
+verified def growWeightOf(sz: AxisSize): Float = match sz {
     SizeGrow(w) -> maxFloat(0.0, w),
     _ -> 0.0,
 }
 
-def elementGrowX(el: Element msg): Float = match el {
+verified def elementGrowX(el: Element msg): Float = match el {
     ElSpacer(_, _, g) -> g,
     ElProgressBar(st, _, _, _, _, _, _, _) -> growWeightOf(st.bsWidth),
     ElImage(st, _, _) -> growWeightOf(st.bsWidth),
@@ -708,7 +708,7 @@ def elementGrowX(el: Element msg): Float = match el {
     _ -> 0.0,
 }
 
-def elementGrowY(el: Element msg): Float = match el {
+verified def elementGrowY(el: Element msg): Float = match el {
     ElSpacer(_, _, g) -> g,
     ElProgressBar(st, _, _, _, _, _, _, _) -> growWeightOf(st.bsHeight),
     ElImage(st, _, _) -> growWeightOf(st.bsHeight),
@@ -726,7 +726,7 @@ def elementGrowY(el: Element msg): Float = match el {
     _ -> 0.0,
 }
 
-def resolveStyleAxis(sz: AxisSize, contentVal: Float, availVal: Float, minV: Float, maxV: Float): Float = {
+verified def resolveStyleAxis(sz: AxisSize, contentVal: Float, availVal: Float, minV: Float, maxV: Float): Float = {
     let raw = match sz {
         SizeFit -> contentVal,
         SizeFixed(px) -> px,
@@ -736,7 +736,7 @@ def resolveStyleAxis(sz: AxisSize, contentVal: Float, availVal: Float, minV: Flo
     clampFloat(minV, maxV, raw)
 }
 
-def resolveIntrinsicAxis(sz: AxisSize, contentVal: Float, availVal: Float, minV: Float, maxV: Float): Float = {
+verified def resolveIntrinsicAxis(sz: AxisSize, contentVal: Float, availVal: Float, minV: Float, maxV: Float): Float = {
     let raw = match sz {
         SizeFit -> contentVal,
         SizeFixed(px) -> px,
@@ -746,7 +746,7 @@ def resolveIntrinsicAxis(sz: AxisSize, contentVal: Float, availVal: Float, minV:
     clampFloat(minV, maxV, raw)
 }
 
-def innerAvailW(st: BoxStyle, availW: Float): Float = {
+verified def innerAvailW(st: BoxStyle, availW: Float): Float = {
     let padX = st.bsPadL + st.bsPadR;
     let outer = match st.bsWidth {
         SizeFixed(px) -> clampFloat(st.bsMinW, st.bsMaxW, px),
@@ -756,7 +756,7 @@ def innerAvailW(st: BoxStyle, availW: Float): Float = {
     maxFloat(0.0, outer - padX)
 }
 
-def innerAvailH(st: BoxStyle, availH: Float): Float = {
+verified def innerAvailH(st: BoxStyle, availH: Float): Float = {
     let padY = st.bsPadT + st.bsPadB;
     let outer = match st.bsHeight {
         SizeFixed(px) -> clampFloat(st.bsMinH, st.bsMaxH, px),
@@ -766,7 +766,7 @@ def innerAvailH(st: BoxStyle, availH: Float): Float = {
     maxFloat(0.0, outer - padY)
 }
 
-def filterVisible(xs: List (Element msg)): List (Element msg) = {
+verified def filterVisible(xs: List (Element msg)): List (Element msg) = {
     let outRev: Cell (List (Element msg)) = cellNew(Nil);
     let cur = cellNew(xs);
     while (match cellGet(cur) { Nil -> false, _ -> true }) {
@@ -782,13 +782,13 @@ def filterVisible(xs: List (Element msg)): List (Element msg) = {
     listRev(cellGet(outRev))
 }
 
-def isFixedWidthAxis(sz: AxisSize): Bool = match sz {
+verified def isFixedWidthAxis(sz: AxisSize): Bool = match sz {
     SizeFixed(_) -> true,
     SizePercent(_) -> true,
     _ -> false,
 }
 
-def elementHasFixedWidth(el: Element msg): Bool = match el {
+verified def elementHasFixedWidth(el: Element msg): Bool = match el {
     ElSpacer(_, _, g) -> g <= 0.0,
     ElProgressBar(st, _, _, _, _, _, _, _) -> isFixedWidthAxis(st.bsWidth),
     ElImage(st, _, _) -> isFixedWidthAxis(st.bsWidth),
@@ -806,12 +806,12 @@ def elementHasFixedWidth(el: Element msg): Bool = match el {
     _ -> false,
 }
 
-def isTransparentFitStyle(st: BoxStyle): Bool = {
+verified def isTransparentFitStyle(st: BoxStyle): Bool = {
     let isFit = match st.bsWidth { SizeFit -> true, _ -> false };
     isFit && st.bsMinW <= 0.0 && st.bsFillTop == 0 && st.bsFillBot == 0 && st.bsBorderW <= 0.0
 }
 
-def isSoftTextLeaf(el: Element msg): Bool = match el {
+verified def isSoftTextLeaf(el: Element msg): Bool = match el {
     ElText(_, _, _, _) -> true,
     ElParagraph(_, _, _, _) -> true,
     ElBox(bst, child) -> isTransparentFitStyle(bst) && match child {
@@ -826,7 +826,7 @@ def isSoftTextLeaf(el: Element msg): Bool = match el {
 // 0 = soft text/paragraph (or transparent `SizeFit` `ElBox`/`ElCol` containing only tier-0 items)
 // 1 = protected adaptive controls (`SizeFit` buttons, badges with bg/border/minW, mixed `ElCol`, etc.)
 // 2 = rigid fixed/percent items (`SizeFixed`, `SizePercent`, `ElSpacer`)
-def rowShrinkTier(el: Element msg): Int =
+verified def rowShrinkTier(el: Element msg): Int =
     if (elementHasFixedWidth(el)) 2
     else match el {
         ElText(_, _, _, _) -> 0,
@@ -852,7 +852,7 @@ def rowShrinkTier(el: Element msg): Int =
         _ -> 1,
     }
 
-def measureShrunkRowChildH(el: Element msg, allocW: Float, fallbackH: Float): Float = match el {
+verified def measureShrunkRowChildH(el: Element msg, allocW: Float, fallbackH: Float): Float = match el {
     ElParagraph(fn, lineH, _, txt) -> {
         let lines = wrapTextLines(fn, maxFloat(0.0, allocW), txt);
         intToFloat(listLen(lines)) * maxFloat(fn.fsSize * 1.2, lineH)
@@ -865,7 +865,7 @@ def measureShrunkRowChildH(el: Element msg, allocW: Float, fallbackH: Float): Fl
     _ -> fallbackH,
 }
 
-def computeRowScales(
+verified def computeRowScales(
     softSum: Float,
     fitSum: Float,
     fixedSum: Float,
@@ -883,7 +883,7 @@ def computeRowScales(
     (softScale, fitScale, fixedScale, remW)
 }
 
-def measureRowMaxH(
+verified def measureRowMaxH(
     vis: List (Element msg),
     metas: List (Float, Float, Float, Int),
     softScale: Float,
@@ -922,7 +922,7 @@ def measureRowMaxH(
     cellGet(maxH)
 }
 
-pub def measureElement(el: Element msg, availW: Float, availH: Float): (Float, Float) = match el {
+pub verified def measureElement(el: Element msg, availW: Float, availH: Float): (Float, Float) = match el {
     ElEmpty -> (0.0, 0.0),
     ElSpacer(w, h, _) -> (w, h),
     ElText(fn, _, _, txt) -> (measureTextWidth(fn, txt) + 2.0, fn.fsSize * 1.35),
@@ -1134,7 +1134,7 @@ pub def measureElement(el: Element msg, availW: Float, availH: Float): (Float, F
     },
 }
 
-def emitBoxBackground(dl: DrawList, st: BoxStyle, r: Rect): Void =
+verified def emitBoxBackground(dl: DrawList, st: BoxStyle, r: Rect): Void =
     if (st.bsFillTop != 0 || st.bsFillBot != 0 || (st.bsBorderCol != 0 && st.bsBorderW > 0.0) || st.bsShadowBlur > 0.0) {
         drawCard(
             dl, r, st.bsRadius,
@@ -1144,14 +1144,14 @@ def emitBoxBackground(dl: DrawList, st: BoxStyle, r: Rect): Void =
         )
     } else ()
 
-def alignOffset(align: AlignItems, avail: Float, item: Float): Float = match align {
+verified def alignOffset(align: AlignItems, avail: Float, item: Float): Float = match align {
     AlignStart -> 0.0,
     AlignMid -> maxFloat(0.0, (avail - item) * 0.5),
     AlignEnd -> maxFloat(0.0, avail - item),
     AlignStretch -> 0.0,
 }
 
-def clipHitRect(r: Rect, mClip: Option Rect): Option Rect = match mClip {
+verified def clipHitRect(r: Rect, mClip: Option Rect): Option Rect = match mClip {
     None -> if (r.rw > 0.0 && r.rh > 0.0) Some(r) else None,
     Some(cr) -> {
         let inter = rectIntersect(r, cr);
@@ -1159,7 +1159,7 @@ def clipHitRect(r: Rect, mClip: Option Rect): Option Rect = match mClip {
     },
 }
 
-def pushClippedHit(
+verified def pushClippedHit(
     hits: Vec (PlacedHitbox msg),
     mClip: Option Rect,
     r: Rect,
@@ -1179,7 +1179,7 @@ def pushClippedHit(
 // Shrink priority for `ElRow` non-grow children:
 // 0 = soft text/paragraph (or transparent `SizeFit` box wrapping only tier-0 content)
 // 1 = protected (buttons, badges/containers with bg/border/minW, fixed/percent items)
-def emitElement(
+verified def emitElement(
     el: Element msg,
     bounds: Rect,
     mClip: Option Rect,
@@ -1686,7 +1686,7 @@ def emitElement(
     },
 }
 
-pub def renderUiRoot(rootEl: Element msg, ctx: UiFrameCtx, dl: DrawList): UiRenderOutput msg = {
+pub verified def renderUiRoot(rootEl: Element msg, ctx: UiFrameCtx, dl: DrawList): UiRenderOutput msg = {
     let hits: Vec (PlacedHitbox msg) = vecNew();
     let scrolls: Vec PlacedScroll = vecNew();
     let drags: Vec (PlacedDrag msg) = vecNew();
@@ -1702,7 +1702,7 @@ pub def renderUiRoot(rootEl: Element msg, ctx: UiFrameCtx, dl: DrawList): UiRend
     }
 }
 
-pub def hitTestUi(hits: List (PlacedHitbox msg), x: Float, y: Float): Option (PlacedHitbox msg) = {
+pub verified def hitTestUi(hits: List (PlacedHitbox msg), x: Float, y: Float): Option (PlacedHitbox msg) = {
     let cur = cellNew(listRev(hits));
     let found: Cell (Option (PlacedHitbox msg)) = cellNew(None);
     while (match cellGet(cur) { Nil -> false, _ -> match cellGet(found) { None -> true, Some(_) -> false } }) {
@@ -1717,7 +1717,7 @@ pub def hitTestUi(hits: List (PlacedHitbox msg), x: Float, y: Float): Option (Pl
     cellGet(found)
 }
 
-pub def findScrollZoneAt(scrolls: List PlacedScroll, x: Float, y: Float): Option PlacedScroll = {
+pub verified def findScrollZoneAt(scrolls: List PlacedScroll, x: Float, y: Float): Option PlacedScroll = {
     let cur = cellNew(listRev(scrolls));
     let found: Cell (Option PlacedScroll) = cellNew(None);
     while (match cellGet(cur) { Nil -> false, _ -> match cellGet(found) { None -> true, Some(_) -> false } }) {
@@ -1732,7 +1732,7 @@ pub def findScrollZoneAt(scrolls: List PlacedScroll, x: Float, y: Float): Option
     cellGet(found)
 }
 
-pub def findDragZoneAt(drags: List (PlacedDrag msg), x: Float, y: Float): Option (PlacedDrag msg) = {
+pub verified def findDragZoneAt(drags: List (PlacedDrag msg), x: Float, y: Float): Option (PlacedDrag msg) = {
     let cur = cellNew(listRev(drags));
     let found: Cell (Option (PlacedDrag msg)) = cellNew(None);
     while (match cellGet(cur) { Nil -> false, _ -> match cellGet(found) { None -> true, Some(_) -> false } }) {
@@ -1747,7 +1747,7 @@ pub def findDragZoneAt(drags: List (PlacedDrag msg), x: Float, y: Float): Option
     cellGet(found)
 }
 
-pub def findWheelZoneAt(wheels: List (PlacedWheel msg), x: Float, y: Float): Option (PlacedWheel msg) = {
+pub verified def findWheelZoneAt(wheels: List (PlacedWheel msg), x: Float, y: Float): Option (PlacedWheel msg) = {
     let cur = cellNew(listRev(wheels));
     let found: Cell (Option (PlacedWheel msg)) = cellNew(None);
     while (match cellGet(cur) { Nil -> false, _ -> match cellGet(found) { None -> true, Some(_) -> false } }) {

@@ -30,7 +30,7 @@ pub data Camera2D {
     },
 }
 
-pub def cameraNew(x: Float, y: Float, zoom: Float): Camera2D = MkCamera2D {
+pub verified def cameraNew(x: Float, y: Float, zoom: Float): Camera2D = MkCamera2D {
     camX: x,
     camY: y,
     camTargetX: x,
@@ -42,21 +42,21 @@ pub def cameraNew(x: Float, y: Float, zoom: Float): Camera2D = MkCamera2D {
     camClockSec: 0.0,
 }
 
-pub def cameraSetTarget(c: Camera2D, tx: Float, ty: Float): Camera2D = MkCamera2D {
+pub verified def cameraSetTarget(c: Camera2D, tx: Float, ty: Float): Camera2D = MkCamera2D {
     camX: c.camX, camY: c.camY,
     camTargetX: tx, camTargetY: ty,
     camZoom: c.camZoom, camMinZoom: c.camMinZoom, camMaxZoom: c.camMaxZoom,
     camTrauma: c.camTrauma, camClockSec: c.camClockSec,
 }
 
-pub def cameraSnap(c: Camera2D, x: Float, y: Float): Camera2D = MkCamera2D {
+pub verified def cameraSnap(c: Camera2D, x: Float, y: Float): Camera2D = MkCamera2D {
     camX: x, camY: y,
     camTargetX: x, camTargetY: y,
     camZoom: c.camZoom, camMinZoom: c.camMinZoom, camMaxZoom: c.camMaxZoom,
     camTrauma: c.camTrauma, camClockSec: c.camClockSec,
 }
 
-pub def cameraPan(c: Camera2D, dxScreen: Float, dyScreen: Float): Camera2D = {
+pub verified def cameraPan(c: Camera2D, dxScreen: Float, dyScreen: Float): Camera2D = {
     let invZ = 1.0 / maxFloat(0.05, c.camZoom);
     let nx = c.camTargetX - dxScreen * invZ;
     let ny = c.camTargetY - dyScreen * invZ;
@@ -70,7 +70,7 @@ pub def cameraPan(c: Camera2D, dxScreen: Float, dyScreen: Float): Camera2D = {
     }
 }
 
-pub def cameraZoomBy(c: Camera2D, factor: Float): Camera2D = MkCamera2D {
+pub verified def cameraZoomBy(c: Camera2D, factor: Float): Camera2D = MkCamera2D {
     camX: c.camX, camY: c.camY,
     camTargetX: c.camTargetX, camTargetY: c.camTargetY,
     camZoom: clampFloat(c.camMinZoom, c.camMaxZoom, c.camZoom * factor),
@@ -78,7 +78,7 @@ pub def cameraZoomBy(c: Camera2D, factor: Float): Camera2D = MkCamera2D {
     camTrauma: c.camTrauma, camClockSec: c.camClockSec,
 }
 
-pub def cameraAddTrauma(c: Camera2D, delta: Float): Camera2D = MkCamera2D {
+pub verified def cameraAddTrauma(c: Camera2D, delta: Float): Camera2D = MkCamera2D {
     camX: c.camX, camY: c.camY,
     camTargetX: c.camTargetX, camTargetY: c.camTargetY,
     camZoom: c.camZoom, camMinZoom: c.camMinZoom, camMaxZoom: c.camMaxZoom,
@@ -86,7 +86,7 @@ pub def cameraAddTrauma(c: Camera2D, delta: Float): Camera2D = MkCamera2D {
     camClockSec: c.camClockSec,
 }
 
-pub def cameraStep(c: Camera2D, dtSec: Float, stiffness: Float, reducedMotion: Bool): Camera2D = {
+pub verified def cameraStep(c: Camera2D, dtSec: Float, stiffness: Float, reducedMotion: Bool): Camera2D = {
     let dt = clampFloat(0.0, 0.25, dtSec);
     let alpha = if (reducedMotion) 1.0 else 1.0 - exp((0.0 - maxFloat(0.5, stiffness)) * dt);
     let nextTrauma = if (reducedMotion) 0.0 else maxFloat(0.0, c.camTrauma - dt * 1.8);
@@ -103,7 +103,7 @@ pub def cameraStep(c: Camera2D, dtSec: Float, stiffness: Float, reducedMotion: B
     }
 }
 
-pub def cameraShakeOffset(c: Camera2D, reducedMotion: Bool): Vec2 =
+pub verified def cameraShakeOffset(c: Camera2D, reducedMotion: Bool): Vec2 =
     if (reducedMotion || c.camTrauma <= 0.001) vec2(0.0, 0.0)
     else {
         let mag = c.camTrauma * c.camTrauma * 14.0;
@@ -111,7 +111,7 @@ pub def cameraShakeOffset(c: Camera2D, reducedMotion: Bool): Vec2 =
         vec2(sin(t * 47.0) * mag, cos(t * 61.0 + 0.9) * mag * 0.75)
     }
 
-pub def worldToScreen(c: Camera2D, vp: Rect, worldPt: Vec2, reducedMotion: Bool): Vec2 = {
+pub verified def worldToScreen(c: Camera2D, vp: Rect, worldPt: Vec2, reducedMotion: Bool): Vec2 = {
     let shake = cameraShakeOffset(c, reducedMotion);
     let cx = vp.rx + vp.rw * 0.5 + shake.vx;
     let cy = vp.ry + vp.rh * 0.5 + shake.vy;
@@ -121,7 +121,7 @@ pub def worldToScreen(c: Camera2D, vp: Rect, worldPt: Vec2, reducedMotion: Bool)
     )
 }
 
-pub def screenToWorld(c: Camera2D, vp: Rect, screenPt: Vec2, reducedMotion: Bool): Vec2 = {
+pub verified def screenToWorld(c: Camera2D, vp: Rect, screenPt: Vec2, reducedMotion: Bool): Vec2 = {
     let shake = cameraShakeOffset(c, reducedMotion);
     let cx = vp.rx + vp.rw * 0.5 + shake.vx;
     let cy = vp.ry + vp.rh * 0.5 + shake.vy;
@@ -132,7 +132,7 @@ pub def screenToWorld(c: Camera2D, vp: Rect, screenPt: Vec2, reducedMotion: Bool
     )
 }
 
-pub def withCameraTransform(dl: DrawList, c: Camera2D, vp: Rect, reducedMotion: Bool, drawWorld: () -> Void): Void = {
+pub verified def withCameraTransform(dl: DrawList, c: Camera2D, vp: Rect, reducedMotion: Bool, drawWorld: () -> Void): Void = {
     let shake = cameraShakeOffset(c, reducedMotion);
     let cx = vp.rx + vp.rw * 0.5 + shake.vx;
     let cy = vp.ry + vp.rh * 0.5 + shake.vy;
@@ -154,7 +154,7 @@ pub data Ease {
     EaseOutBack,
 }
 
-pub def applyEase(e: Ease, rawT: Float): Float = {
+pub verified def applyEase(e: Ease, rawT: Float): Float = {
     let t = clamp01(rawT);
     match e {
         EaseStep -> if (t < 1.0) 0.0 else 1.0,
@@ -184,10 +184,10 @@ pub data Keyframe {
     },
 }
 
-pub def kf(timeMs: Float, value: Float, ease: Ease): Keyframe =
+pub verified def kf(timeMs: Float, value: Float, ease: Ease): Keyframe =
     MkKeyframe { kfTimeMs: timeMs, kfValue: value, kfEase: ease }
 
-pub def sampleFloatTrack(keys: List Keyframe, tMs: Float, fallback: Float): Float = match keys {
+pub verified def sampleFloatTrack(keys: List Keyframe, tMs: Float, fallback: Float): Float = match keys {
     Nil -> fallback,
     Cons(first, rest) ->
         if (tMs <= first.kfTimeMs) first.kfValue
@@ -226,10 +226,10 @@ pub data Vec2Key {
     },
 }
 
-pub def vec2Key(timeMs: Float, pos: Vec2, ease: Ease): Vec2Key =
+pub verified def vec2Key(timeMs: Float, pos: Vec2, ease: Ease): Vec2Key =
     MkVec2Key { vkTimeMs: timeMs, vkPos: pos, vkEase: ease }
 
-pub def sampleVec2Track(keys: List Vec2Key, tMs: Float, fallback: Vec2): Vec2 = match keys {
+pub verified def sampleVec2Track(keys: List Vec2Key, tMs: Float, fallback: Vec2): Vec2 = match keys {
     Nil -> fallback,
     Cons(first, rest) ->
         if (tMs <= first.vkTimeMs) first.vkPos
@@ -267,11 +267,11 @@ pub data HitStopWindow {
     },
 }
 
-pub def hitStop(startMs: Float, durationMs: Float): HitStopWindow =
+pub verified def hitStop(startMs: Float, durationMs: Float): HitStopWindow =
     MkHitStopWindow { hsStartMs: startMs, hsDurationMs: maxFloat(0.0, durationMs) }
 
 // Maps wall-clock `elapsedMs` to `(visualTimeMs, isCurrentlyFrozen)` across sorted hit-stop windows
-pub def visualTimeWithHitStops(windows: List HitStopWindow, elapsedMs: Float): (Float, Bool) = {
+pub verified def visualTimeWithHitStops(windows: List HitStopWindow, elapsedMs: Float): (Float, Bool) = {
     let vis = cellNew(maxFloat(0.0, elapsedMs));
     let frozen = cellNew(false);
     let cur = cellNew(windows);
@@ -301,7 +301,7 @@ pub def visualTimeWithHitStops(windows: List HitStopWindow, elapsedMs: Float): (
 // 3. 2-Bone Analytic Inverse Kinematics & Procedural Curves/Ribbons
 // ============================================================================
 
-pub def solveTwoBoneIk(origin: Vec2, target: Vec2, len1: Float, len2: Float, bendSign: Float): (Vec2, Vec2) = {
+pub verified def solveTwoBoneIk(origin: Vec2, target: Vec2, len1: Float, len2: Float, bendSign: Float): (Vec2, Vec2) = {
     let dx = target.vx - origin.vx;
     let dy = target.vy - origin.vy;
     let rawDist = sqrt(dx * dx + dy * dy);
@@ -319,7 +319,7 @@ pub def solveTwoBoneIk(origin: Vec2, target: Vec2, len1: Float, len2: Float, ben
     (joint, endPt)
 }
 
-pub def cubicBezierPoint(p0: Vec2, p1: Vec2, p2: Vec2, p3: Vec2, rawT: Float): Vec2 = {
+pub verified def cubicBezierPoint(p0: Vec2, p1: Vec2, p2: Vec2, p3: Vec2, rawT: Float): Vec2 = {
     let t = clamp01(rawT);
     let u = 1.0 - t;
     let b0 = u * u * u;
@@ -332,7 +332,7 @@ pub def cubicBezierPoint(p0: Vec2, p1: Vec2, p2: Vec2, p3: Vec2, rawT: Float): V
     )
 }
 
-pub def sampleCubicBezier(p0: Vec2, p1: Vec2, p2: Vec2, p3: Vec2, segments: Int): List Vec2 = {
+pub verified def sampleCubicBezier(p0: Vec2, p1: Vec2, p2: Vec2, p3: Vec2, segments: Int): List Vec2 = {
     let n = maxInt(2, segments);
     let outRev: Cell (List Vec2) = cellNew(Nil);
     let i = cellNew(0);
@@ -345,30 +345,37 @@ pub def sampleCubicBezier(p0: Vec2, p1: Vec2, p2: Vec2, p3: Vec2, segments: Int)
     listRev(cellGet(outRev))
 }
 
-def vecNthClamped(arr: MutArray Vec2, idx: Int): Vec2 =
-    arrayGet(arr, clampInt(0, arrayLen(arr) - 1, idx))
+verified def vecNthClamped(arr: MutArray Vec2, idx: Int): Vec2
+    requires arrayLen(arr) > 0
+= arrayGet(arr, clampInt(0, arrayLen(arr) - 1, idx))
 
-pub def sampleCatmullRom(pts: List Vec2, subdivsPerSeg: Int): List Vec2 = {
+pub verified def sampleCatmullRom(pts: List Vec2, subdivsPerSeg: Int): List Vec2 = {
     let n = listLen(pts);
     if (n <= 2) pts
     else {
         let arr = arrayNew(n, vec2(0.0, 0.0));
         let k = cellNew(0);
         let cur = cellNew(pts);
-        while (match cellGet(cur) { Nil -> false, _ -> true }) {
-            match cellGet(cur) {
+        while (match cellGet(cur) { Nil -> false, _ -> true })
+            invariant 0 <= cellGet(k) && cellGet(k) <= n && arrayLen(arr) == n
+        {
+            let ck = cellGet(k);
+            let nextCur = match cellGet(cur) {
                 Cons(p, rest) -> {
-                    arraySet(arr, cellGet(k), p);
-                    cellSet(k, cellGet(k) + 1);
-                    cellSet(cur, rest)
+                    if (ck < n) arraySet(arr, ck, p) else ();
+                    rest
                 },
-                Nil -> (),
-            }
+                Nil -> Nil,
+            };
+            cellSet(k, if (ck < n) ck + 1 else ck);
+            cellSet(cur, nextCur)
         };
-        let subs = maxInt(2, subdivsPerSeg);
+        let subs = clampInt(2, 1048576, subdivsPerSeg);
         let outRev: Cell (List Vec2) = cellNew(Nil);
         let seg = cellNew(0);
-        while (cellGet(seg) < n - 1) {
+        while (cellGet(seg) < n - 1)
+            invariant 0 <= cellGet(seg) && cellGet(seg) <= n - 1 && arrayLen(arr) == n
+        {
             let s = cellGet(seg);
             let p0 = vecNthClamped(arr, s - 1);
             let p1 = vecNthClamped(arr, s);
@@ -376,7 +383,9 @@ pub def sampleCatmullRom(pts: List Vec2, subdivsPerSeg: Int): List Vec2 = {
             let p3 = vecNthClamped(arr, s + 2);
             let stepIdx = cellNew(0);
             let maxStep = if (s == n - 2) subs else subs - 1;
-            while (cellGet(stepIdx) <= maxStep) {
+            while (cellGet(stepIdx) <= maxStep)
+                invariant 0 <= cellGet(stepIdx) && cellGet(stepIdx) <= maxStep + 1
+            {
                 let st = cellGet(stepIdx);
                 let t = intToFloat(st) / intToFloat(subs);
                 let t2 = t * t;
@@ -398,27 +407,33 @@ pub def sampleCatmullRom(pts: List Vec2, subdivsPerSeg: Int): List Vec2 = {
     }
 }
 
-pub def buildTaperedPolygon(centerline: List Vec2, startHalfW: Float, endHalfW: Float): List Vec2 = {
+pub verified def buildTaperedPolygon(centerline: List Vec2, startHalfW: Float, endHalfW: Float): List Vec2 = {
     let n = listLen(centerline);
     if (n < 2) Nil
     else {
         let arr = arrayNew(n, vec2(0.0, 0.0));
         let k = cellNew(0);
         let cur = cellNew(centerline);
-        while (match cellGet(cur) { Nil -> false, _ -> true }) {
-            match cellGet(cur) {
+        while (match cellGet(cur) { Nil -> false, _ -> true })
+            invariant 0 <= cellGet(k) && cellGet(k) <= n && arrayLen(arr) == n
+        {
+            let ck = cellGet(k);
+            let nextCur = match cellGet(cur) {
                 Cons(p, rest) -> {
-                    arraySet(arr, cellGet(k), p);
-                    cellSet(k, cellGet(k) + 1);
-                    cellSet(cur, rest)
+                    if (ck < n) arraySet(arr, ck, p) else ();
+                    rest
                 },
-                Nil -> (),
-            }
+                Nil -> Nil,
+            };
+            cellSet(k, if (ck < n) ck + 1 else ck);
+            cellSet(cur, nextCur)
         };
         let leftRev: Cell (List Vec2) = cellNew(Nil);
         let rightList: Cell (List Vec2) = cellNew(Nil);
         let i = cellNew(0);
-        while (cellGet(i) < n) {
+        while (cellGet(i) < n)
+            invariant 0 <= cellGet(i) && cellGet(i) <= n && arrayLen(arr) == n
+        {
             let idx = cellGet(i);
             let pPrev = vecNthClamped(arr, idx - 1);
             let pCur = vecNthClamped(arr, idx);
@@ -470,13 +485,13 @@ pub data BurstConfig {
     },
 }
 
-def hash01(seed: Int, idx: Int, salt: Int): Float = {
+verified def hash01(seed: Int, idx: Int, salt: Int): Float = {
     let h0 = (seed * 1103515245 + idx * 12345 + salt * 1640531527) & 2147483647;
     let h1 = ((h0 >>> 11) ^ h0) & 1048575;
     intToFloat(h1) / 1048575.0
 }
 
-pub def spawnBurst2D(cfg: BurstConfig): List Particle2D = {
+pub verified def spawnBurst2D(cfg: BurstConfig): List Particle2D = {
     let count = clampInt(0, 256, cfg.bcCount);
     let outRev: Cell (List Particle2D) = cellNew(Nil);
     let i = cellNew(0);
@@ -504,7 +519,7 @@ pub def spawnBurst2D(cfg: BurstConfig): List Particle2D = {
     listRev(cellGet(outRev))
 }
 
-pub def stepParticles2D(ps: List Particle2D, dtSec: Float): List Particle2D = {
+pub verified def stepParticles2D(ps: List Particle2D, dtSec: Float): List Particle2D = {
     let dt = clampFloat(0.0, 0.1, dtSec);
     let damp = maxFloat(0.0, 1.0 - 3.0 * dt);
     let outRev: Cell (List Particle2D) = cellNew(Nil);
@@ -536,7 +551,7 @@ pub def stepParticles2D(ps: List Particle2D, dtSec: Float): List Particle2D = {
     listRev(cellGet(outRev))
 }
 
-pub def drawParticles2D(dl: DrawList, ps: List Particle2D): Void = {
+pub verified def drawParticles2D(dl: DrawList, ps: List Particle2D): Void = {
     let cur = cellNew(ps);
     while (match cellGet(cur) { Nil -> false, _ -> true }) {
         match cellGet(cur) {

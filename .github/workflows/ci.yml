@@ -21,7 +21,7 @@ jobs:
         run: |
           sudo rm -f /etc/apt/sources.list.d/microsoft*.list /etc/apt/sources.list.d/azure*.list
           sudo apt-get update
-          sudo apt-get install -y clang lld xz-utils
+          sudo apt-get install -y clang lld xz-utils z3
 
       - name: Resolve Geisha compiler commit
         id: geisha-rev
@@ -59,6 +59,8 @@ jobs:
       - name: Typecheck, docs, headless unit suite & Wasm32 Studio build
         run: |
           geisha check
+          geisha verify
+          geisha verify --pkg crema=src --src-root src tests/spec.gsa
           geisha doc crema.ui >/dev/null
           geisha test
           make wasm
@@ -79,6 +81,7 @@ jobs:
         run: |
           brew list llvm >/dev/null 2>&1 || brew install llvm
           brew list lld >/dev/null 2>&1 || brew install lld
+          brew list z3 >/dev/null 2>&1 || brew install z3
           command -v xz >/dev/null 2>&1 || brew install xz
 
       - name: Resolve Geisha compiler commit
@@ -126,5 +129,7 @@ jobs:
           MACOSX_DEPLOYMENT_TARGET: "14.0"
         run: |
           geisha check
+          geisha verify
+          geisha verify --pkg crema=src --src-root src tests/spec.gsa
           geisha doc crema.ui >/dev/null
           make test

@@ -15,11 +15,11 @@ use sys.proc.exit
 use crema.gfx.{
     Vec2, vec2, vDist, Rect, rect,
     rgba, colorR, colorG, colorB, colorA, hexColor, lerpColor,
-    fontSans, measureTextWidth, wrapTextLines,
+    fontSans, measureTextWidth, truncateWithEllipsis, wrapTextLines, utf8DecodeAt, utf8Trim,
     opClearBg, opRect, opPolygon, opText,
     unpackLo32, unpackHi32,
     drawListNew, dlClear, dlWordCount, dlStrCount, dlCmdCount, dlWordAt, dlFloatAt, dlStrAt,
-    drawClearBg, drawRect, drawPolygon, drawText, AlignLeft, AlignCenter, absFloat
+    drawClearBg, drawRect, drawEllipse, drawPolygon, drawRibbon, drawText, AlignLeft, AlignCenter, absFloat
 }
 use crema.ui.{
     themeLight, themeDark,
@@ -33,7 +33,7 @@ use crema.stage.{
     cameraNew, cameraPan, cameraZoomBy, worldToScreen, screenToWorld,
     EaseLinear, EaseOutQuad, kf, sampleFloatTrack,
     hitStop, visualTimeWithHitStops,
-    solveTwoBoneIk, sampleCatmullRom,
+    solveTwoBoneIk, sampleCatmullRom, buildTaperedPolygon,
     MkBurstConfig, spawnBurst2D, stepParticles2D
 }
 use crema.app.{
@@ -80,6 +80,22 @@ def testGfxLayer(): Result Void String = {
 
     dlClear(dl);
     assertTrue("dlClear resets counts", dlWordCount(dl) == 0 && dlStrCount(dl) == 0 && dlCmdCount(dl) == 0)?;
+
+    // Boundary & contract regression checks (UTF-8, hexColor, zero/degenerate DrawList inputs)
+    assertTrue("hexColor short #abc", colorR(hexColor("#abc")) == 170 && colorG(hexColor("#abc")) == 187)?;
+    assertTrue("hexColor empty/invalid == 0", hexColor("") == 0 && hexColor("invalid") == 0)?;
+    let (cpNeg, nxtNeg) = utf8DecodeAt("abc", -1);
+    let (cpOob, nxtOob) = utf8DecodeAt("abc", 99);
+    assertTrue("utf8DecodeAt negative & OOB safe", cpNeg == 0 && nxtNeg == 0 && cpOob == 0 && nxtOob == 3)?;
+    assertTrue("utf8Trim whitespace & CJK space", utf8Trim("  \t　Crema\n ") == "Crema" && utf8Trim("   ") == "")?;
+    assertTrue("truncateWithEllipsis maxW<=0 -> empty", truncateWithEllipsis(fn, 0.0, "Hello") == "")?;
+    assertTrue("wrapTextLines empty -> 1 empty line", listLen(wrapTextLines(fn, 100.0, "")) == 1)?;
+    drawEllipse(dl, 0.0, 0.0, 0.0, 10.0, c, 0, 0.0);
+    drawPolygon(dl, [vec2(0.0, 0.0)], c, 0, 0.0);
+    assertTrue("degenerate ellipse & polygon emit 0 cmds", dlCmdCount(dl) == 0)?;
+    drawRibbon(dl, [(0.0, 0.0, 2.0), (10.0, 5.0, 4.0)], c, 0.8);
+    assertTrue("drawRibbon emits 1 cmd (9 words)", dlCmdCount(dl) == 1 && dlWordCount(dl) == 9)?;
+    dlClear(dl);
     printLn("  [PASS] crema.gfx: RGBA algebra, CJK wrapping & 8-byte binary DrawList");
     Ok(())
 }
@@ -343,6 +359,9 @@ def testStageLayer(): Result Void String = {
     // Curves & particles
     let spline = sampleCatmullRom([vec2(0.0, 0.0), vec2(10.0, 20.0), vec2(30.0, 10.0), vec2(50.0, 30.0)], 4);
     assertTrue("Catmull-Rom subdivides 3 segments * 4 + 1 == 13 pts", listLen(spline) == 13)?;
+    assertTrue("Catmull-Rom <= 2 pts returns unchanged", listLen(sampleCatmullRom([vec2(0.0, 0.0), vec2(1.0, 1.0)], 4)) == 2)?;
+    assertTrue("buildTaperedPolygon < 2 pts -> Nil", listLen(buildTaperedPolygon([vec2(0.0, 0.0)], 2.0, 1.0)) == 0)?;
+    assertTrue("buildTaperedPolygon 3 pts -> 6 vertices", listLen(buildTaperedPolygon([vec2(0.0, 0.0), vec2(10.0, 0.0), vec2(20.0, 5.0)], 4.0, 1.0)) == 6)?;
 
     let burst = spawnBurst2D(MkBurstConfig {
         bcOrigin: vec2(0.0, 0.0), bcCount: 16, bcBaseAngleRad: 0.0, bcSpreadRad: 1.0,
