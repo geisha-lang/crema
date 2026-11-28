@@ -220,6 +220,8 @@ pub verified def fontSerif(size: Float, weight: Int): FontSpec =
 pub verified def fontMono(size: Float, weight: Int): FontSpec =
     MkFontSpec { fsFamily: FontMono, fsSize: size, fsWeight: weight }
 
+/// Decode one UTF-8 codepoint starting at byte offset `idx` in `s`, returning `(codepoint, nextByteIdx)`.
+/// When `idx < 0` or `idx >= strLen(s)`, safely returns `(0, 0)` or `(0, strLen(s))` without out-of-bounds memory access.
 pub verified def utf8DecodeAt(s: String, idx: Int): (Int, Int) = {
     let n = strLen(s);
     if (idx < 0) (0, 0)
@@ -263,6 +265,25 @@ verified def utf8DecodeNext(s: String, idx: Int, n: Int): Int
 verified def isUnicodeSpace(cp: Int): Bool =
     cp == 32 || cp == 9 || cp == 10 || cp == 13 || cp == 12288
 
+verified def floatLeFlag(a: Float, b: Float): Int = if (a <= b) 1 else 0
+verified def floatGtFlag(a: Float, b: Float): Int = if (a > b) 1 else 0
+
+pub verified def revListIter(xs: List a): List a = {
+    let cur = cellNew(xs);
+    let out: Cell (List a) = cellNew(Nil);
+    while (match cellGet(cur) { Nil -> false, _ -> true }) {
+        let nextCur = match cellGet(cur) {
+            Cons(h, t) -> {
+                cellSet(out, Cons(h, cellGet(out)));
+                t
+            },
+            Nil -> Nil,
+        };
+        cellSet(cur, nextCur)
+    };
+    cellGet(out)
+}
+
 pub verified def utf8Trim(s: String): String = {
     let n = strLen(s);
     let start = cellNew(0);
@@ -290,6 +311,7 @@ pub verified def utf8Trim(s: String): String = {
         while (cellGet(cur) < n)
             invariant 0 <= s0 && s0 <= cellGet(lastNonSpaceEnd)
                 && cellGet(lastNonSpaceEnd) <= cellGet(cur) && cellGet(cur) <= n
+            decreases n - cellGet(cur)
         {
             let c = cellGet(cur);
             let cp = utf8DecodeCp(s, c);
@@ -325,6 +347,7 @@ pub verified def measureTextWidth(font: FontSpec, s: String): Float = {
     let units = cellNew(0.0);
     while (cellGet(cur) < n)
         invariant 0 <= cellGet(cur) && cellGet(cur) <= n
+        decreases n - cellGet(cur)
     {
         let c = cellGet(cur);
         let cp = utf8DecodeCp(s, c);
@@ -334,19 +357,6 @@ pub verified def measureTextWidth(font: FontSpec, s: String): Float = {
     };
     cellGet(units) * font.fsSize
 }
-
-verified def truncateScan(s: String, n: Int, fontSize: Float, isMono: Bool, budget: Float, cur: Int, accW: Float): Int
-    requires 0 <= cur && cur <= n && n == strLen(s)
-= if (cur >= n) cur
-  else {
-      let cp = utf8DecodeCp(s, cur);
-      let w = codepointWidthFactor(cp, isMono) * fontSize;
-      if (accW + w > budget) cur
-      else {
-          let nextIdx = utf8DecodeNext(s, cur, n);
-          truncateScan(s, n, fontSize, isMono, budget, nextIdx, accW + w)
-      }
-  }
 
 pub verified def truncateWithEllipsis(font: FontSpec, maxW: Float, s: String): String =
     if (maxW <= 0.0) ""
@@ -358,9 +368,28 @@ pub verified def truncateWithEllipsis(font: FontSpec, maxW: Float, s: String): S
             let budget = maxFloat(0.0, maxW - ellW);
             let isMono = match font.fsFamily { FontMono -> true, _ -> false };
             let n = strLen(s);
-            let rawEnd = truncateScan(s, n, font.fsSize, isMono, budget, 0, 0.0);
-            let endIdx = clampInt(0, n, rawEnd);
-            strSlice(s, 0, endIdx) + "…"
+            let endPos = cellNew(0);
+            let scan = cellNew(0);
+            let accW = cellNew(0.0);
+            while (cellGet(scan) < n)
+                invariant 0 <= cellGet(endPos) && cellGet(endPos) <= cellGet(scan) && cellGet(scan) <= n
+                decreases n - cellGet(scan)
+            {
+                let cs = cellGet(scan);
+                let ce = cellGet(endPos);
+                let curAcc = cellGet(accW);
+                let cp = utf8DecodeCp(s, cs);
+                let nextIdx = utf8DecodeNext(s, cs, n);
+                let w = codepointWidthFactor(cp, isMono) * font.fsSize;
+                let fitsF = floatLeFlag(curAcc + w, budget);
+                let nextAcc = if (fitsF == 1) curAcc + w else curAcc;
+                let nextEnd = if (fitsF == 1) nextIdx else ce;
+                let nextScan = if (fitsF == 1) nextIdx else n;
+                cellSet(accW, nextAcc);
+                cellSet(endPos, nextEnd);
+                cellSet(scan, nextScan)
+            };
+            strSlice(s, 0, cellGet(endPos)) + "…"
         }
     }
 
@@ -370,45 +399,43 @@ verified def isCjkNoBreakStart(cp: Int): Bool =
     || cp == 12301 || cp == 12303 || cp == 12305 || cp == 65289
     || cp == 44 || cp == 46 || cp == 33 || cp == 63
 
-verified def wrapScan(
-    s: String,
-    n: Int,
-    fontSize: Float,
-    isMono: Bool,
-    limit: Float,
-    cur: Int,
-    lineStart: Int,
-    curW: Float,
-    linesRev: List String
-): List String
-    requires 0 <= lineStart && lineStart <= cur && cur <= n && n == strLen(s)
-= if (cur >= n) {
-      let tail = strSlice(s, lineStart, n);
-      listRev(Cons(tail, linesRev))
-  } else {
-      let cp = utf8DecodeCp(s, cur);
-      let nextIdx = utf8DecodeNext(s, cur, n);
-      if (cp == 10) {
-          let ln = strSlice(s, lineStart, cur);
-          wrapScan(s, n, fontSize, isMono, limit, nextIdx, nextIdx, 0.0, Cons(ln, linesRev))
-      } else {
-          let cw = codepointWidthFactor(cp, isMono) * fontSize;
-          let effLimit = if (isCjkNoBreakStart(cp)) limit + fontSize * 0.95 else limit;
-          if (curW + cw > effLimit && cur > lineStart) {
-              let ln = strSlice(s, lineStart, cur);
-              wrapScan(s, n, fontSize, isMono, limit, nextIdx, cur, cw, Cons(ln, linesRev))
-          } else {
-              wrapScan(s, n, fontSize, isMono, limit, nextIdx, lineStart, curW + cw, linesRev)
-          }
-      }
-  }
-
 pub verified def wrapTextLines(font: FontSpec, maxW: Float, s: String): List String = {
     let limit = maxFloat(font.fsSize * 1.5, maxW);
     let isMono = match font.fsFamily { FontMono -> true, _ -> false };
     let n = strLen(s);
     if (n == 0) [""]
-    else wrapScan(s, n, font.fsSize, isMono, limit, 0, 0, 0.0, Nil)
+    else {
+        let linesRev: Cell (List String) = cellNew(Nil);
+        let lineStart = cellNew(0);
+        let cur = cellNew(0);
+        let curW = cellNew(0.0);
+        while (cellGet(cur) < n)
+            invariant 0 <= cellGet(lineStart) && cellGet(lineStart) <= cellGet(cur) && cellGet(cur) <= n
+            decreases n - cellGet(cur)
+        {
+            let idx = cellGet(cur);
+            let ls = cellGet(lineStart);
+            let cp = utf8DecodeCp(s, idx);
+            let nextIdx = utf8DecodeNext(s, idx, n);
+            let prevW = cellGet(curW);
+            let curLines = cellGet(linesRev);
+            let cw = codepointWidthFactor(cp, isMono) * font.fsSize;
+            let effLimit = if (isCjkNoBreakStart(cp)) limit + font.fsSize * 0.95 else limit;
+            let overF = floatGtFlag(prevW + cw, effLimit);
+            let wrapNow = if (cp != 10 && overF == 1 && idx > ls) 1 else 0;
+            let nextLines = if (cp == 10 || wrapNow == 1) Cons(strSlice(s, ls, idx), curLines) else curLines;
+            let nextLs0 = if (wrapNow == 1) idx else ls;
+            let nextLs = if (cp == 10) nextIdx else nextLs0;
+            let nextW0 = if (wrapNow == 1) cw else prevW + cw;
+            let nextW = if (cp == 10) 0.0 else nextW0;
+            cellSet(linesRev, nextLines);
+            cellSet(lineStart, nextLs);
+            cellSet(curW, nextW);
+            cellSet(cur, nextIdx)
+        };
+        let tail = strSlice(s, cellGet(lineStart), n);
+        revListIter(Cons(tail, cellGet(linesRev)))
+    }
 }
 
 // ============================================================================

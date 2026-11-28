@@ -3,13 +3,13 @@
 // 2-Bone Analytic Inverse Kinematics, Procedural Curves/Ribbons, and Particle System.
 
 use std.option.{Option, Some, None}
-use std.list.{listLen, listRev, listAppend, listMap}
+use std.list.{listLen, listAppend, listMap}
 use crema.gfx.{
     Vec2, MkVec2, vec2, vAdd, vSub, vScale, vLen, vNorm, vLerp,
     Rect, Color, withAlpha, DrawList,
     sin, cos, acos, atan2, sqrt, exp, pi,
     absFloat, minInt, maxInt, clampInt, minFloat, maxFloat, clampFloat, clamp01, lerpFloat,
-    drawCircle, pushTransform, popTransform
+    drawCircle, pushTransform, popTransform, revListIter
 }
 
 // ============================================================================
@@ -342,7 +342,7 @@ pub verified def sampleCubicBezier(p0: Vec2, p1: Vec2, p2: Vec2, p3: Vec2, segme
         cellSet(outRev, Cons(cubicBezierPoint(p0, p1, p2, p3, t), cellGet(outRev)));
         cellSet(i, idx + 1)
     };
-    listRev(cellGet(outRev))
+    revListIter(cellGet(outRev))
 }
 
 verified def vecNthClamped(arr: MutArray Vec2, idx: Int): Vec2
@@ -370,7 +370,8 @@ pub verified def sampleCatmullRom(pts: List Vec2, subdivsPerSeg: Int): List Vec2
             cellSet(k, if (ck < n) ck + 1 else ck);
             cellSet(cur, nextCur)
         };
-        let subs = clampInt(2, 1048576, subdivsPerSeg);
+        let maxSub = maxInt(2, (2147483647 - 1) / (n - 1));
+        let subs = clampInt(2, maxSub, subdivsPerSeg);
         let outRev: Cell (List Vec2) = cellNew(Nil);
         let seg = cellNew(0);
         while (cellGet(seg) < n - 1)
@@ -403,7 +404,7 @@ pub verified def sampleCatmullRom(pts: List Vec2, subdivsPerSeg: Int): List Vec2
             };
             cellSet(seg, s + 1)
         };
-        listRev(cellGet(outRev))
+        revListIter(cellGet(outRev))
     }
 }
 
@@ -446,7 +447,7 @@ pub verified def buildTaperedPolygon(centerline: List Vec2, startHalfW: Float, e
             cellSet(rightList, Cons(vSub(pCur, vScale(norm, hw)), cellGet(rightList)));
             cellSet(i, idx + 1)
         };
-        listAppend(listRev(cellGet(leftRev)), cellGet(rightList))
+        listAppend(revListIter(cellGet(leftRev)), cellGet(rightList))
     }
 }
 
@@ -516,7 +517,7 @@ pub verified def spawnBurst2D(cfg: BurstConfig): List Particle2D = {
         cellSet(outRev, Cons(p, cellGet(outRev)));
         cellSet(i, idx + 1)
     };
-    listRev(cellGet(outRev))
+    revListIter(cellGet(outRev))
 }
 
 pub verified def stepParticles2D(ps: List Particle2D, dtSec: Float): List Particle2D = {
@@ -548,7 +549,7 @@ pub verified def stepParticles2D(ps: List Particle2D, dtSec: Float): List Partic
             Nil -> (),
         }
     };
-    listRev(cellGet(outRev))
+    revListIter(cellGet(outRev))
 }
 
 pub verified def drawParticles2D(dl: DrawList, ps: List Particle2D): Void = {

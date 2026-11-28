@@ -7,6 +7,7 @@ use std.option.{Option, Some, None}
 use std.result.{Result, Ok, Err}
 use std.list.listLen
 use std.map.strMapNew
+use std.buf.{bufNew, bufPushStr, bufToString}
 use std.str.{intToStr, floatToStr}
 use std.control.fmap
 use sys.io.eprintLn
@@ -90,6 +91,17 @@ def testGfxLayer(): Result Void String = {
     assertTrue("utf8Trim whitespace & CJK space", utf8Trim("  \t　Crema\n ") == "Crema" && utf8Trim("   ") == "")?;
     assertTrue("truncateWithEllipsis maxW<=0 -> empty", truncateWithEllipsis(fn, 0.0, "Hello") == "")?;
     assertTrue("wrapTextLines empty -> 1 empty line", listLen(wrapTextLines(fn, 100.0, "")) == 1)?;
+    // Astra P1 regression: 131,072-char wrapTextLines & truncateWithEllipsis in default dev mode
+    let bigBuf = bufNew();
+    let bi = cellNew(0);
+    while (cellGet(bi) < 131072) {
+        bufPushStr(bigBuf, "a");
+        cellSet(bi, cellGet(bi) + 1)
+    };
+    let bigTxt = bufToString(bigBuf);
+    let bigLines = wrapTextLines(fn, 10000000.0, bigTxt);
+    assertTrue("wrapTextLines(131072 ASCII) -> 1 line", listLen(bigLines) == 1)?;
+    assertTrue("truncateWithEllipsis(131072 ASCII) non-empty", strLen(truncateWithEllipsis(fn, 100.0, bigTxt)) > 0)?;
     drawEllipse(dl, 0.0, 0.0, 0.0, 10.0, c, 0, 0.0);
     drawPolygon(dl, [vec2(0.0, 0.0)], c, 0, 0.0);
     assertTrue("degenerate ellipse & polygon emit 0 cmds", dlCmdCount(dl) == 0)?;
@@ -360,6 +372,14 @@ def testStageLayer(): Result Void String = {
     let spline = sampleCatmullRom([vec2(0.0, 0.0), vec2(10.0, 20.0), vec2(30.0, 10.0), vec2(50.0, 30.0)], 4);
     assertTrue("Catmull-Rom subdivides 3 segments * 4 + 1 == 13 pts", listLen(spline) == 13)?;
     assertTrue("Catmull-Rom <= 2 pts returns unchanged", listLen(sampleCatmullRom([vec2(0.0, 0.0), vec2(1.0, 1.0)], 4)) == 2)?;
+    let bigSpline = sampleCatmullRom([vec2(0.0, 0.0), vec2(10.0, 0.0), vec2(20.0, 0.0)], 1048577);
+    let spCur = cellNew(bigSpline);
+    let spCnt = cellNew(0);
+    while (match cellGet(spCur) { Nil -> false, _ -> true }) {
+        cellSet(spCnt, cellGet(spCnt) + 1);
+        match cellGet(spCur) { Cons(_, r) -> cellSet(spCur, r), Nil -> () }
+    };
+    assertTrue("Catmull-Rom 3 pts subdiv=1048577 -> 2097155 pts", cellGet(spCnt) == 2097155)?;
     assertTrue("buildTaperedPolygon < 2 pts -> Nil", listLen(buildTaperedPolygon([vec2(0.0, 0.0)], 2.0, 1.0)) == 0)?;
     assertTrue("buildTaperedPolygon 3 pts -> 6 vertices", listLen(buildTaperedPolygon([vec2(0.0, 0.0), vec2(10.0, 0.0), vec2(20.0, 5.0)], 4.0, 1.0)) == 6)?;
 
