@@ -90,6 +90,8 @@ def testGfxLayer(): Result Void String = {
     assertTrue("utf8DecodeAt negative & OOB safe", cpNeg == 0 && nxtNeg == 0 && cpOob == 0 && nxtOob == 3)?;
     assertTrue("utf8Trim whitespace & CJK space", utf8Trim("  \t　Crema\n ") == "Crema" && utf8Trim("   ") == "")?;
     assertTrue("truncateWithEllipsis maxW<=0 -> empty", truncateWithEllipsis(fn, 0.0, "Hello") == "")?;
+    assertTrue("truncateWithEllipsis NaN budget -> abc...", truncateWithEllipsis(fn, 0.0 / 0.0, "abc") == "abc…")?;
+    assertTrue("truncateWithEllipsis NaN fontSize -> abc...", truncateWithEllipsis(fontSans(0.0 / 0.0, 500), 20.0, "abc") == "abc…")?;
     assertTrue("wrapTextLines empty -> 1 empty line", listLen(wrapTextLines(fn, 100.0, "")) == 1)?;
     // Astra P1 regression: 131,072-char wrapTextLines & truncateWithEllipsis in default dev mode
     let bigBuf = bufNew();

@@ -381,10 +381,10 @@ pub verified def truncateWithEllipsis(font: FontSpec, maxW: Float, s: String): S
                 let cp = utf8DecodeCp(s, cs);
                 let nextIdx = utf8DecodeNext(s, cs, n);
                 let w = codepointWidthFactor(cp, isMono) * font.fsSize;
-                let fitsF = floatLeFlag(curAcc + w, budget);
-                let nextAcc = if (fitsF == 1) curAcc + w else curAcc;
-                let nextEnd = if (fitsF == 1) nextIdx else ce;
-                let nextScan = if (fitsF == 1) nextIdx else n;
+                let overF = floatGtFlag(curAcc + w, budget);
+                let nextAcc = if (overF == 1) curAcc else curAcc + w;
+                let nextEnd = if (overF == 1) ce else nextIdx;
+                let nextScan = if (overF == 1) n else nextIdx;
                 cellSet(accW, nextAcc);
                 cellSet(endPos, nextEnd);
                 cellSet(scan, nextScan)
