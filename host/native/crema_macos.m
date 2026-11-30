@@ -43,19 +43,30 @@ static NSColor *ns_color_from_rgba32(int32_t c) {
 }
 
 static NSFont *crema_font(int32_t famCode, CGFloat sz, int32_t wtClass) {
+    static NSMutableDictionary<NSNumber *, NSFont *> *fontCache = nil;
+    if (!fontCache) fontCache = [[NSMutableDictionary alloc] init];
+    uint32_t szKey = (uint32_t)llround(sz * 4.0);
+    uint64_t cacheKey = (((uint64_t)(famCode & 0xFF)) << 40) | (((uint64_t)(wtClass & 0xFF)) << 32) | (uint64_t)szKey;
+    NSNumber *keyObj = @(cacheKey);
+    NSFont *cached = fontCache[keyObj];
+    if (cached) return cached;
+
     NSFontWeight wt = wtClass >= 7 ? NSFontWeightBold : (wtClass >= 6 ? NSFontWeightSemibold : NSFontWeightRegular);
+    NSFont *res = nil;
     if (famCode == 2) {
-        return [NSFont monospacedSystemFontOfSize:sz weight:wt];
-    }
-    NSFont *base = [NSFont systemFontOfSize:sz weight:wt];
-    if (famCode == 1) {
-        NSFontDescriptor *desc = [base.fontDescriptor fontDescriptorWithDesign:NSFontDescriptorSystemDesignSerif];
-        if (desc) {
-            NSFont *serif = [NSFont fontWithDescriptor:desc size:sz];
-            if (serif) return serif;
+        res = [NSFont monospacedSystemFontOfSize:sz weight:wt];
+    } else {
+        NSFont *base = [NSFont systemFontOfSize:sz weight:wt];
+        if (famCode == 1) {
+            NSFontDescriptor *desc = [base.fontDescriptor fontDescriptorWithDesign:NSFontDescriptorSystemDesignSerif];
+            if (desc) {
+                res = [NSFont fontWithDescriptor:desc size:sz];
+            }
         }
+        if (!res) res = base;
     }
-    return base;
+    if (res && fontCache.count < 256) fontCache[keyObj] = res;
+    return res;
 }
 
 // Latest presented frame command snapshot for Cocoa `drawRect:`
@@ -204,7 +215,8 @@ static void cg_add_round_rect(CGContextRef cg, CGRect r, CGFloat rad) {
     const double  *f64 = (const double  *)g_words_buf;
     CGFloat viewW = self.bounds.size.width;
     CGFloat viewH = self.bounds.size.height;
-    CGColorSpaceRef cs = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+    static CGColorSpaceRef cs = NULL;
+    if (!cs) cs = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
 
     int32_t w = 0;
     while (w < g_word_len) {
@@ -472,7 +484,6 @@ static void cg_add_round_rect(CGContextRef cg, CGRect r, CGFloat rad) {
             default: w = g_word_len; break;
         }
     }
-    CGColorSpaceRelease(cs);
     (void)viewW;
 }
 
