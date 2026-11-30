@@ -9,15 +9,20 @@ const DEFAULT_FONTS = {
   mono: 'ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace',
 };
 
+const COLOR_CACHE = new Map();
+
 function unpackCssColor(col) {
   const u = col >>> 0;
   if (u === 0) return "";
+  let cached = COLOR_CACHE.get(u);
+  if (cached !== undefined) return cached;
   const r = (u >>> 24) & 255;
   const g = (u >>> 16) & 255;
   const b = (u >>> 8) & 255;
   const a = u & 255;
-  if (a === 255) return `rgb(${r},${g},${b})`;
-  return `rgba(${r},${g},${b},${(a / 255).toFixed(3)})`;
+  cached = a === 255 ? `rgb(${r},${g},${b})` : `rgba(${r},${g},${b},${(a / 255).toFixed(3)})`;
+  if (COLOR_CACHE.size < 4096) COLOR_CACHE.set(u, cached);
+  return cached;
 }
 
 export async function mountCremaApp(options = {}) {
@@ -43,7 +48,19 @@ export async function mountCremaApp(options = {}) {
   let layoutH = cssH;
   let dpr = Math.min(2.0, window.devicePixelRatio || 1);
   let lastDrawSnap = null;
+  let snapWordBuf = new ArrayBuffer(0);
   let snapImeId = "";
+  const fontCache = new Map();
+  function resolveFontStr(famCode, weight, sz) {
+    const key = `${famCode}:${weight}:${sz}`;
+    let s = fontCache.get(key);
+    if (s === undefined) {
+      const fam = famCode === 1 ? fonts.serif : famCode === 2 ? fonts.mono : fonts.sans;
+      s = `${weight} ${sz}px ${fam}`;
+      if (fontCache.size < 512) fontCache.set(key, s);
+    }
+    return s;
+  }
 
   function syncCanvasSize() {
     cssW = Math.max(320, canvas.clientWidth || window.innerWidth);
@@ -132,7 +149,7 @@ export async function mountCremaApp(options = {}) {
       callDepth--;
       if (callDepth === 0 && wasmExports) {
         const live = wasmExports.gs_wasm_heap_live() >>> 0;
-        if (live > lastGcLive + 524288) {
+        if (live > lastGcLive + Math.max(1048576, lastGcLive)) {
           wasmExports.gs_wasm_gc_collect();
           lastGcLive = wasmExports.gs_wasm_heap_live() >>> 0;
         }
@@ -194,11 +211,67 @@ export async function mountCremaApp(options = {}) {
     return text.length;
   }
 
-  function renderDrawListArrays(i32, f64, wordCount, getStr, isCachedRepaint = false) {
+  function renderDrawListArrays(i32, f64, wordCount, getStr, isCachedRepaint = false, imeClip = null) {
     let frameIme = null;
     let seenImeId = "";
+    const hasClipBox = imeClip !== null;
+    const cL = hasClipBox ? imeClip.bx - 2 : 0;
+    const cT = hasClipBox ? imeClip.by - 2 : 0;
+    const cR = hasClipBox ? imeClip.bx + imeClip.bw + 2 : 0;
+    const cB = hasClipBox ? imeClip.by + imeClip.bh + 2 : 0;
+
     ctx.save();
     ctx.scale(dpr, dpr);
+    if (hasClipBox) {
+      ctx.beginPath();
+      ctx.rect(cL, cT, cR - cL, cB - cT);
+      ctx.clip();
+    }
+
+    let curFill = "";
+    let curStroke = "";
+    let curFont = "";
+    let curAlign = "";
+    let curLineW = -1;
+    let curLineCap = "";
+    let curLineJoin = "";
+    const resetTracked = () => {
+      curFill = "";
+      curStroke = "";
+      curFont = "";
+      curAlign = "";
+      curLineW = -1;
+      curLineCap = "";
+      curLineJoin = "";
+    };
+    const setFill = (c) => {
+      if (curFill !== c) {
+        ctx.fillStyle = c;
+        curFill = c;
+      }
+    };
+    const setStroke = (c) => {
+      if (curStroke !== c) {
+        ctx.strokeStyle = c;
+        curStroke = c;
+      }
+    };
+    const setLineW = (lw) => {
+      if (curLineW !== lw) {
+        ctx.lineWidth = lw;
+        curLineW = lw;
+      }
+    };
+    const setLineJoinCap = () => {
+      if (curLineJoin !== "round") {
+        ctx.lineJoin = "round";
+        curLineJoin = "round";
+      }
+      if (curLineCap !== "round") {
+        ctx.lineCap = "round";
+        curLineCap = "round";
+      }
+    };
 
     let w = 0;
     while (w < wordCount) {
@@ -214,11 +287,14 @@ export async function mountCremaApp(options = {}) {
           grad.addColorStop(0.55, midCol || topCol || "#f1f5f9");
           grad.addColorStop(1, botCol || midCol || "#e2e8f0");
           ctx.fillStyle = grad;
-          ctx.fillRect(0, 0, cssW, cssH);
+          curFill = "";
+          if (hasClipBox) ctx.fillRect(cL, cT, cR - cL, cB - cT);
+          else ctx.fillRect(0, 0, cssW, cssH);
           if (onClearBg) {
             ctx.save();
             onClearBg(ctx, cssW, cssH);
             ctx.restore();
+            resetTracked();
           }
           w += 3;
           break;
@@ -228,36 +304,60 @@ export async function mountCremaApp(options = {}) {
           const fillTop = i32[(w + 6) * 2], fillBot = i32[(w + 6) * 2 + 1];
           const bdCol = i32[(w + 7) * 2], shCol = i32[(w + 7) * 2 + 1];
           const lw = f64[w + 8], shY = f64[w + 9], shBlur = f64[w + 10];
-          if (rw > 0 && rh > 0) {
-            ctx.save();
-            if (shCol !== 0 && shBlur > 0) {
+          if (rw > 0 && rh > 0 && (!hasClipBox || (x + rw + shBlur >= cL && x - shBlur <= cR && y + rh + shBlur + Math.max(0, shY) >= cT && y - shBlur <= cB))) {
+            const hasShadow = shCol !== 0 && shBlur > 0;
+            if (hasShadow) {
               ctx.shadowColor = unpackCssColor(shCol);
               ctx.shadowBlur = shBlur;
               ctx.shadowOffsetX = 0;
               ctx.shadowOffsetY = shY;
             }
-            ctx.beginPath();
-            ctx.roundRect(x, y, rw, rh, rad);
-            if (fillTop !== 0 || fillBot !== 0) {
-              if (fillTop === fillBot || fillBot === 0) {
-                ctx.fillStyle = unpackCssColor(fillTop || fillBot);
-              } else {
-                const g = ctx.createLinearGradient(x, y, x, y + rh);
-                g.addColorStop(0, unpackCssColor(fillTop));
-                g.addColorStop(1, unpackCssColor(fillBot));
-                ctx.fillStyle = g;
+            const hasSolidFill = (fillTop !== 0 || fillBot !== 0) && (fillTop === fillBot || fillBot === 0);
+            const hasGradFill = fillTop !== 0 && fillBot !== 0 && fillTop !== fillBot;
+            const hasBorder = bdCol !== 0 && lw > 0;
+            if (rad <= 0.1 && !hasGradFill) {
+              if (hasSolidFill) {
+                setFill(unpackCssColor(fillTop || fillBot));
+                ctx.fillRect(x, y, rw, rh);
               }
-              ctx.fill();
+              if (hasShadow) {
+                ctx.shadowColor = "transparent";
+                ctx.shadowBlur = 0;
+                ctx.shadowOffsetY = 0;
+              }
+              if (hasBorder) {
+                setStroke(unpackCssColor(bdCol));
+                setLineW(lw);
+                ctx.beginPath();
+                ctx.rect(x, y, rw, rh);
+                ctx.stroke();
+              }
+            } else {
+              ctx.beginPath();
+              ctx.roundRect(x, y, rw, rh, rad);
+              if (hasSolidFill || hasGradFill) {
+                if (hasSolidFill) {
+                  setFill(unpackCssColor(fillTop || fillBot));
+                } else {
+                  const g = ctx.createLinearGradient(x, y, x, y + rh);
+                  g.addColorStop(0, unpackCssColor(fillTop));
+                  g.addColorStop(1, unpackCssColor(fillBot));
+                  ctx.fillStyle = g;
+                  curFill = "";
+                }
+                ctx.fill();
+              }
+              if (hasShadow) {
+                ctx.shadowColor = "transparent";
+                ctx.shadowBlur = 0;
+                ctx.shadowOffsetY = 0;
+              }
+              if (hasBorder) {
+                setStroke(unpackCssColor(bdCol));
+                setLineW(lw);
+                ctx.stroke();
+              }
             }
-            ctx.shadowColor = "transparent";
-            ctx.shadowBlur = 0;
-            ctx.shadowOffsetY = 0;
-            if (bdCol !== 0 && lw > 0) {
-              ctx.strokeStyle = unpackCssColor(bdCol);
-              ctx.lineWidth = lw;
-              ctx.stroke();
-            }
-            ctx.restore();
           }
           w += 11;
           break;
@@ -267,18 +367,17 @@ export async function mountCremaApp(options = {}) {
           const ratio = f64[w + 6], trail = f64[w + 7];
           const cStart = i32[(w + 8) * 2], cEnd = i32[(w + 8) * 2 + 1];
           const cTrail = i32[(w + 9) * 2], cTrack = i32[(w + 9) * 2 + 1];
-          if (rw > 0 && rh > 0) {
-            ctx.save();
+          if (rw > 0 && rh > 0 && (!hasClipBox || (x + rw >= cL && x <= cR && y + rh >= cT && y <= cB))) {
             if (cTrack !== 0) {
               ctx.beginPath();
               ctx.roundRect(x, y, rw, rh, rad);
-              ctx.fillStyle = unpackCssColor(cTrack);
+              setFill(unpackCssColor(cTrack));
               ctx.fill();
             }
             if (trail > ratio + 0.004 && cTrail !== 0) {
               ctx.beginPath();
               ctx.roundRect(x, y, rw * trail, rh, rad);
-              ctx.fillStyle = unpackCssColor(cTrail);
+              setFill(unpackCssColor(cTrail));
               ctx.fill();
             }
             if (ratio > 0.003 && cStart !== 0) {
@@ -289,9 +388,9 @@ export async function mountCremaApp(options = {}) {
               ctx.beginPath();
               ctx.roundRect(x, y, fw, rh, rad);
               ctx.fillStyle = g;
+              curFill = "";
               ctx.fill();
             }
-            ctx.restore();
           }
           w += 10;
           break;
@@ -300,29 +399,29 @@ export async function mountCremaApp(options = {}) {
           const cx = f64[w + 1], cy = f64[w + 2], rx = f64[w + 3], ry = f64[w + 4];
           const fillCol = i32[(w + 5) * 2], strokeCol = i32[(w + 5) * 2 + 1];
           const lw = f64[w + 6];
-          ctx.save();
-          ctx.beginPath();
-          ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
-          if (fillCol !== 0) { ctx.fillStyle = unpackCssColor(fillCol); ctx.fill(); }
-          if (strokeCol !== 0 && lw > 0) { ctx.strokeStyle = unpackCssColor(strokeCol); ctx.lineWidth = lw; ctx.stroke(); }
-          ctx.restore();
+          if (!hasClipBox || (cx + rx + lw >= cL && cx - rx - lw <= cR && cy + ry + lw >= cT && cy - ry - lw <= cB)) {
+            ctx.beginPath();
+            ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+            if (fillCol !== 0) { setFill(unpackCssColor(fillCol)); ctx.fill(); }
+            if (strokeCol !== 0 && lw > 0) { setStroke(unpackCssColor(strokeCol)); setLineW(lw); ctx.stroke(); }
+          }
           w += 7;
           break;
         }
         case 5: { // OP_LINE (7 words)
           const x1 = f64[w + 1], y1 = f64[w + 2], x2 = f64[w + 3], y2 = f64[w + 4], lw = f64[w + 5];
           const col = i32[(w + 6) * 2];
-          if (col !== 0 && lw > 0) {
-            ctx.save();
-            ctx.strokeStyle = unpackCssColor(col);
-            ctx.lineWidth = lw;
-            ctx.lineCap = "round";
-            if ((aux & 1) !== 0) ctx.setLineDash([5, 5]);
+          if (col !== 0 && lw > 0 && (!hasClipBox || (Math.max(x1, x2) + lw >= cL && Math.min(x1, x2) - lw <= cR && Math.max(y1, y2) + lw >= cT && Math.min(y1, y2) - lw <= cB))) {
+            setStroke(unpackCssColor(col));
+            setLineW(lw);
+            if (curLineCap !== "round") { ctx.lineCap = "round"; curLineCap = "round"; }
+            const dashed = (aux & 1) !== 0;
+            if (dashed) ctx.setLineDash([5, 5]);
             ctx.beginPath();
             ctx.moveTo(x1, y1);
             ctx.lineTo(x2, y2);
             ctx.stroke();
-            ctx.restore();
+            if (dashed) ctx.setLineDash([]);
           }
           w += 7;
           break;
@@ -331,19 +430,16 @@ export async function mountCremaApp(options = {}) {
           const nPts = aux;
           const fillCol = i32[(w + 1) * 2], strokeCol = i32[(w + 1) * 2 + 1];
           const lw = f64[w + 2];
-          if (nPts >= 2) {
-            ctx.save();
-            ctx.lineJoin = "round";
-            ctx.lineCap = "round";
+          if (nPts >= 2 && !hasClipBox) {
+            setLineJoinCap();
             ctx.beginPath();
             ctx.moveTo(f64[w + 3], f64[w + 4]);
             for (let i = 1; i < nPts; i++) {
               ctx.lineTo(f64[w + 3 + i * 2], f64[w + 4 + i * 2]);
             }
             ctx.closePath();
-            if (fillCol !== 0) { ctx.fillStyle = unpackCssColor(fillCol); ctx.fill(); }
-            if (strokeCol !== 0 && lw > 0) { ctx.strokeStyle = unpackCssColor(strokeCol); ctx.lineWidth = lw; ctx.stroke(); }
-            ctx.restore();
+            if (fillCol !== 0) { setFill(unpackCssColor(fillCol)); ctx.fill(); }
+            if (strokeCol !== 0 && lw > 0) { setStroke(unpackCssColor(strokeCol)); setLineW(lw); ctx.stroke(); }
           }
           w += 3 + nPts * 2;
           break;
@@ -352,7 +448,7 @@ export async function mountCremaApp(options = {}) {
           const nPts = aux;
           const rawCol = i32[(w + 1) * 2] >>> 0;
           const baseAlpha = f64[w + 2];
-          if (nPts >= 2 && rawCol !== 0) {
+          if (nPts >= 2 && rawCol !== 0 && !hasClipBox) {
             const r = (rawCol >>> 24) & 255, g = (rawCol >>> 16) & 255, b = (rawCol >>> 8) & 255;
             const a0 = ((rawCol & 255) / 255) * baseAlpha;
             const lx = new Float64Array(nPts), ly = new Float64Array(nPts);
@@ -371,56 +467,59 @@ export async function mountCremaApp(options = {}) {
               rx[i] = f64[curr] - nx * hw; ry[i] = f64[curr + 1] - ny * hw;
             }
             const pStart = w + 3, pEnd = w + 3 + (nPts - 1) * 3;
-            ctx.save();
             const grad = ctx.createLinearGradient(f64[pStart], f64[pStart + 1], f64[pEnd], f64[pEnd + 1]);
             grad.addColorStop(0, `rgba(${r},${g},${b},${(a0 * 0.06).toFixed(3)})`);
             grad.addColorStop(0.55, `rgba(${r},${g},${b},${(a0 * 0.55).toFixed(3)})`);
             grad.addColorStop(1, `rgba(${r},${g},${b},${a0.toFixed(3)})`);
             ctx.fillStyle = grad;
+            curFill = "";
             ctx.beginPath();
             ctx.moveTo(lx[0], ly[0]);
             for (let i = 1; i < nPts; i++) ctx.lineTo(lx[i], ly[i]);
             for (let i = nPts - 1; i >= 0; i--) ctx.lineTo(rx[i], ry[i]);
             ctx.closePath();
             ctx.fill();
-            ctx.restore();
           }
           w += 3 + nPts * 3;
           break;
         }
         case 8: { // OP_TEXT (5 words)
-          const txt = getStr(aux);
           const x = f64[w + 1], y = f64[w + 2], sz = f64[w + 3];
-          const styleBits = i32[(w + 4) * 2], col = i32[(w + 4) * 2 + 1];
-          const famCode = (styleBits >>> 16) & 255;
-          const alignCode = (styleBits >>> 8) & 255;
-          const weight = Math.max(100, Math.min(900, (styleBits & 255) * 100));
-          const fam = famCode === 1 ? fonts.serif : famCode === 2 ? fonts.mono : fonts.sans;
-          ctx.save();
-          ctx.fillStyle = unpackCssColor(col);
-          ctx.font = `${weight} ${sz}px ${fam}`;
-          ctx.textAlign = alignCode === 1 ? "center" : alignCode === 2 ? "right" : "left";
-          ctx.fillText(txt, x, y);
-          ctx.restore();
+          if (!hasClipBox || (y + sz >= cT && y - sz * 1.5 <= cB && x + sz * 40 >= cL && x - sz * 40 <= cR)) {
+            const txt = getStr(aux);
+            const styleBits = i32[(w + 4) * 2], col = i32[(w + 4) * 2 + 1];
+            const famCode = (styleBits >>> 16) & 255;
+            const alignCode = (styleBits >>> 8) & 255;
+            const weight = Math.max(100, Math.min(900, (styleBits & 255) * 100));
+            const fontStr = resolveFontStr(famCode, weight, sz);
+            const alignStr = alignCode === 1 ? "center" : alignCode === 2 ? "right" : "left";
+            setFill(unpackCssColor(col));
+            if (curFont !== fontStr) { ctx.font = fontStr; curFont = fontStr; }
+            if (curAlign !== alignStr) { ctx.textAlign = alignStr; curAlign = alignStr; }
+            ctx.fillText(txt, x, y);
+          }
           w += 5;
           break;
         }
         case 9: { // OP_IMAGE (7 words)
           const key = getStr(aux);
           const x = f64[w + 1], y = f64[w + 2], rw = f64[w + 3], rh = f64[w + 4], rad = f64[w + 5], al = f64[w + 6];
-          const img = getImage(key);
-          ctx.save();
-          ctx.globalAlpha = al;
-          ctx.beginPath();
-          ctx.roundRect(x, y, rw, rh, rad);
-          ctx.clip();
-          if (img.complete && img.naturalWidth > 0) {
-            ctx.drawImage(img, x, y, rw, rh);
-          } else {
-            ctx.fillStyle = "rgba(128,128,128,0.14)";
-            ctx.fillRect(x, y, rw, rh);
+          if (!hasClipBox || (x + rw >= cL && x <= cR && y + rh >= cT && y <= cB)) {
+            const img = getImage(key);
+            ctx.save();
+            ctx.globalAlpha = al;
+            ctx.beginPath();
+            ctx.roundRect(x, y, rw, rh, rad);
+            ctx.clip();
+            if (img.complete && img.naturalWidth > 0) {
+              ctx.drawImage(img, x, y, rw, rh);
+            } else {
+              ctx.fillStyle = "rgba(128,128,128,0.14)";
+              ctx.fillRect(x, y, rw, rh);
+            }
+            ctx.restore();
+            resetTracked();
           }
-          ctx.restore();
           w += 7;
           break;
         }
@@ -434,6 +533,7 @@ export async function mountCremaApp(options = {}) {
         }
         case 11: { // OP_POP_CLIP (1 word)
           ctx.restore();
+          resetTracked();
           w += 1;
           break;
         }
@@ -447,6 +547,7 @@ export async function mountCremaApp(options = {}) {
         }
         case 13: { // OP_POP_TRANSFORM (1 word)
           ctx.restore();
+          resetTracked();
           w += 1;
           break;
         }
@@ -460,7 +561,6 @@ export async function mountCremaApp(options = {}) {
           const phCol = i32[(w + 9) * 2], caretCol = i32[(w + 9) * 2 + 1];
           const famCode = (styleBits >>> 16) & 255;
           const weight = Math.max(100, Math.min(900, (styleBits & 255) * 100));
-          const fam = famCode === 1 ? fonts.serif : famCode === 2 ? fonts.mono : fonts.sans;
 
           seenImeId = id;
           const hasDomFocus = !!(imeInput && document.activeElement === imeInput && activeImeId === id);
@@ -487,7 +587,7 @@ export async function mountCremaApp(options = {}) {
             caretIdx = imeInput.selectionDirection === "backward" ? selStart : selEnd;
           }
 
-          const fontStr = `${weight} ${sz}px ${fam}`;
+          const fontStr = resolveFontStr(famCode, weight, sz);
           if (pendingFocusClick && pendingFocusClick.id === id && hasDomFocus) {
             if (selStart === selEnd) {
               const snapped = caretIndexFromX(liveVal, pendingFocusClick.x, bx, padX, pendingFocusClick.scrollX || 0, fontStr);
@@ -548,6 +648,7 @@ export async function mountCremaApp(options = {}) {
             ctx.fill();
           }
           ctx.restore();
+          resetTracked();
 
           lastImeRender = { id, val: liveVal, bx, by, bw, bh, padX, scrollX, font: fontStr };
           frameIme = { id, val: liveVal, x: bx, y: by, w: bw, h: bh, padX };
@@ -591,31 +692,39 @@ export async function mountCremaApp(options = {}) {
     const strs = new Array(strCount);
     for (let i = 0; i < strCount; i++) strs[i] = readStr(strPtrs[i]);
 
-    const wordBytes = new ArrayBuffer(wordCount * 8);
-    new Float64Array(wordBytes).set(f64View);
+    const needBytes = wordCount * 8;
+    if (snapWordBuf.byteLength < needBytes) {
+      snapWordBuf = new ArrayBuffer(Math.max(needBytes, snapWordBuf.byteLength ? snapWordBuf.byteLength * 2 : 4096));
+    }
+    new Float64Array(snapWordBuf, 0, wordCount).set(f64View);
     lastDrawSnap = {
-      i32: new Int32Array(wordBytes),
-      f64: new Float64Array(wordBytes),
+      i32: new Int32Array(snapWordBuf, 0, wordCount * 2),
+      f64: new Float64Array(snapWordBuf, 0, wordCount),
       wordCount,
       strs,
     };
-    snapImeId = renderDrawListArrays(i32View, f64View, wordCount, (idx) => (idx >= 0 && idx < strCount ? strs[idx] : ""), false);
+    snapImeId = renderDrawListArrays(i32View, f64View, wordCount, (idx) => (idx >= 0 && idx < strCount ? strs[idx] : ""), false, null);
   }
 
-  function repaintCachedFrame() {
+  function repaintCachedFrame(imeOnly = false) {
     if (!lastDrawSnap) return;
     if (activeImeId && snapImeId !== activeImeId) return;
+    const imeClip = imeOnly && lastImeRender && lastImeRender.id === activeImeId ? lastImeRender : null;
     renderDrawListArrays(
       lastDrawSnap.i32,
       lastDrawSnap.f64,
       lastDrawSnap.wordCount,
       (idx) => (idx >= 0 && idx < lastDrawSnap.strs.length ? lastDrawSnap.strs[idx] : ""),
-      true
+      true,
+      imeClip
     );
   }
 
-  const wasmBytes = await (await fetch(wasmUrl)).arrayBuffer();
-  const { instance } = await WebAssembly.instantiate(wasmBytes, {
+  const fetchResp = await fetch(wasmUrl);
+  const contentType = fetchResp.headers && typeof fetchResp.headers.get === "function"
+    ? (fetchResp.headers.get("content-type") || "")
+    : "";
+  const wasmImports = {
     env: {
       sin: Math.sin,
       cos: Math.cos,
@@ -629,7 +738,10 @@ export async function mountCremaApp(options = {}) {
         if (msg.trim()) console.log("[crema]", msg.trimEnd());
       },
       crema_host_present: executeBinaryDrawList,
-      crema_host_set_cursor: (curPtr) => { canvas.style.cursor = readStr(curPtr) || "default"; },
+      crema_host_set_cursor: (curPtr) => {
+        const nextCur = readStr(curPtr) || "default";
+        if (canvas.style.cursor !== nextCur) canvas.style.cursor = nextCur;
+      },
       crema_host_focus_ime: (idPtr, valPtr, x, y, w, h, padX) => {
         const id = readStr(idPtr);
         const val = readStr(valPtr);
@@ -672,7 +784,13 @@ export async function mountCremaApp(options = {}) {
       },
       ...(options.extraImports ? options.extraImports({ readStr, writeStr, invokeWasm, getExports: () => wasmExports }) : {}),
     },
-  });
+  };
+  const { instance } =
+    typeof WebAssembly.instantiateStreaming === "function" &&
+    contentType.includes("application/wasm") &&
+    fetchResp.ok
+      ? await WebAssembly.instantiateStreaming(fetchResp, wasmImports)
+      : await WebAssembly.instantiate(await fetchResp.arrayBuffer(), wasmImports);
 
   wasmExports = instance.exports;
   invokeWasm(() => wasmExports.__geisha_init());
@@ -762,12 +880,12 @@ export async function mountCremaApp(options = {}) {
       if (activeImeId && wasmExports.crema_text_input) {
         invokeWasm(() => wasmExports.crema_text_input(writeStr(activeImeId), writeStr(imeInput.value)));
       }
-      repaintCachedFrame();
+      repaintCachedFrame(true);
     };
     const syncSelectionOnly = () => {
       if (activeImeId && document.activeElement === imeInput) {
         lastCaretActivityMs = performance.now();
-        repaintCachedFrame();
+        repaintCachedFrame(true);
       }
     };
     imeInput.addEventListener("input", syncText);
@@ -862,18 +980,18 @@ export async function mountCremaApp(options = {}) {
       if (!rendered && activeImeId && imeInput && document.activeElement === imeInput && lastDrawSnap) {
         const blinkOn = computeBlinkOn(performance.now());
         if (blinkOn !== lastRenderedBlinkOn) {
-          repaintCachedFrame();
+          repaintCachedFrame(true);
         }
       }
-      if (options.onAfterFrame) options.onAfterFrame();
+      if (options.onAfterFrame) options.onAfterFrame(!!rendered);
     }
     requestAnimationFrame(loop);
   };
   // Render initial frame synchronously before starting rAF
   if (wasmExports.crema_step_frame) {
     frameCount++;
-    invokeWasm(() => wasmExports.crema_step_frame(16.6, cssW, layoutH));
-    if (options.onAfterFrame) options.onAfterFrame();
+    const rendered = invokeWasm(() => wasmExports.crema_step_frame(16.6, cssW, layoutH));
+    if (options.onAfterFrame) options.onAfterFrame(!!rendered);
   }
   requestAnimationFrame(loop);
 

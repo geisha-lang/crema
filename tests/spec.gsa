@@ -16,7 +16,7 @@ use sys.proc.exit
 use crema.gfx.{
     Vec2, vec2, vDist, Rect, rect,
     rgba, colorR, colorG, colorB, colorA, hexColor, lerpColor,
-    fontSans, measureTextWidth, truncateWithEllipsis, wrapTextLines, utf8DecodeAt, utf8Trim,
+    fontSans, measureTextWidth, truncateWithEllipsis, wrapTextLines, wrapTextLinesWithWidth, utf8DecodeAt, utf8Trim,
     opClearBg, opRect, opPolygon, opText,
     unpackLo32, unpackHi32,
     drawListNew, dlClear, dlWordCount, dlStrCount, dlCmdCount, dlWordAt, dlFloatAt, dlStrAt,
@@ -27,7 +27,7 @@ use crema.ui.{
     wFixed, hFixed, wGrow, hGrow, fillSpace, pad, gap, alignX, alignY,
     AlignStart, AlignMid, AlignEnd, AlignStretch,
     Element, box, row, wrapRow, col, scrollView, scrollViewSticky, spacer, textAligned, paragraph, button, interactive,
-    PlacedHitbox, UiHitAction, ActClick, UiFrameCtx, MkUiFrameCtx,
+    PlacedHitbox, MkPlacedHitbox, UiHitAction, ActClick, UiFrameCtx, MkUiFrameCtx,
     measureElement, renderUiRoot, hitTestUi
 }
 use crema.stage.{
@@ -339,6 +339,40 @@ def testWrapRowAlignmentAndRowOverflow(): Result Void String = {
         None -> false,
     };
     assertTrue("ElRow protects wFixed(64.0) (tier=2) from overflowing adaptive ElCol (tier=1)", buyOk)?;
+
+    // 10. wrapTextLinesWithWidth matches wrapTextLines line count and width <= maxW
+    let samplePara = "少侠在洛阳城北听见一阵急促马蹄声，风吹过竹林。";
+    let wFont = fontSans(14.0, 400);
+    let plainLines = wrapTextLines(wFont, 120.0, samplePara);
+    let (withWLines, maxLW) = wrapTextLinesWithWidth(wFont, 120.0, samplePara);
+    assertTrue("wrapTextLinesWithWidth matches wrapTextLines count", listLen(plainLines) == listLen(withWLines))?;
+    assertTrue("wrapTextLinesWithWidth reports positive maxLineW within kinsoku bound", maxLW > 0.0 && maxLW <= 120.0 + wFont.fsSize + 0.01)?;
+
+    // 11. ElCol inside ElScroll skips offscreen children beyond viewport clip
+    let svDl = drawListNew();
+    let svView: Element RootMsg = col([fillSpace()], [scrollView("log-sv", [wFixed(200.0), hFixed(50.0)], col([gap(4.0)], [
+        paragraph(fontSans(13.0, 400), 18.0, th.thInk, "Line01"),
+        paragraph(fontSans(13.0, 400), 18.0, th.thInk, "Line02"),
+        paragraph(fontSans(13.0, 400), 18.0, th.thInk, "Line03"),
+        paragraph(fontSans(13.0, 400), 18.0, th.thInk, "Line04"),
+        paragraph(fontSans(13.0, 400), 18.0, th.thInk, "Line05"),
+        paragraph(fontSans(13.0, 400), 18.0, th.thInk, "Line06"),
+        paragraph(fontSans(13.0, 400), 18.0, th.thInk, "Line07"),
+        paragraph(fontSans(13.0, 400), 18.0, th.thInk, "Line08")
+    ]))]);
+    let _ = renderUiRoot(svView, mkCtx(), svDl);
+    assertTrue("ElCol in ElScroll culls offscreen paragraphs (< 8 strings emitted)", dlStrCount(svDl) > 0 && dlStrCount(svDl) < 6)?;
+
+    // 12. hitTestUi returns last (top-most) overlapping hitbox
+    let hitsDup = [
+        MkPlacedHitbox { phRect: rect(0.0, 0.0, 50.0, 50.0), phKey: "back", phCursor: "default", phAction: ActClick(TopClicked) },
+        MkPlacedHitbox { phRect: rect(0.0, 0.0, 50.0, 50.0), phKey: "front", phCursor: "pointer", phAction: ActClick(TopClicked) }
+    ];
+    let topHitOk = match hitTestUi(hitsDup, 10.0, 10.0) {
+        Some(h) -> h.phKey == "front",
+        None -> false,
+    };
+    assertTrue("hitTestUi returns last overlapping hitbox", topHitOk)?;
 
     printLn("  [PASS] crema.ui: ElWrapRow AlignMid/AlignEnd & ElRow overflow shrink protection");
     Ok(())

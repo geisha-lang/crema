@@ -262,6 +262,32 @@ verified def utf8DecodeNext(s: String, idx: Int, n: Int): Int
     else idx + 1
 }
 
+verified def utf8NextFromLead(b0: Int, idx: Int, n: Int): Int
+    requires 0 <= idx && idx < n
+    ensures r -> idx < r && r <= n
+= if (b0 < 128) idx + 1
+  else if (b0 < 224 && idx < n - 1) idx + 2
+  else if (b0 < 240 && idx < n - 2) idx + 3
+  else if (idx < n - 3) idx + 4
+  else idx + 1
+
+verified def utf8CpFromLead(s: String, idx: Int, n: Int, b0: Int): Int
+    requires 0 <= idx && idx < n && n == strLen(s)
+= if (b0 < 128) b0
+  else if (b0 < 224 && idx < n - 1) {
+      let b1 = strByteAt(s, idx + 1) & 63;
+      ((b0 & 31) << 6) | b1
+  } else if (b0 < 240 && idx < n - 2) {
+      let b1 = strByteAt(s, idx + 1) & 63;
+      let b2 = strByteAt(s, idx + 2) & 63;
+      ((b0 & 15) << 12) | (b1 << 6) | b2
+  } else if (idx < n - 3) {
+      let b1 = strByteAt(s, idx + 1) & 63;
+      let b2 = strByteAt(s, idx + 2) & 63;
+      let b3 = strByteAt(s, idx + 3) & 63;
+      ((b0 & 7) << 18) | (b1 << 12) | (b2 << 6) | b3
+  } else 65533
+
 verified def isUnicodeSpace(cp: Int): Bool =
     cp == 32 || cp == 9 || cp == 10 || cp == 13 || cp == 12288
 
@@ -350,8 +376,9 @@ pub verified def measureTextWidth(font: FontSpec, s: String): Float = {
         decreases n - cellGet(cur)
     {
         let c = cellGet(cur);
-        let cp = utf8DecodeCp(s, c);
-        let nextIdx = utf8DecodeNext(s, c, n);
+        let b0 = strByteAt(s, c) & 255;
+        let cp = utf8CpFromLead(s, c, n, b0);
+        let nextIdx = utf8NextFromLead(b0, c, n);
         cellSet(units, cellGet(units) + codepointWidthFactor(cp, isMono));
         cellSet(cur, nextIdx)
     };
@@ -378,8 +405,9 @@ pub verified def truncateWithEllipsis(font: FontSpec, maxW: Float, s: String): S
                 let cs = cellGet(scan);
                 let ce = cellGet(endPos);
                 let curAcc = cellGet(accW);
-                let cp = utf8DecodeCp(s, cs);
-                let nextIdx = utf8DecodeNext(s, cs, n);
+                let b0 = strByteAt(s, cs) & 255;
+                let cp = utf8CpFromLead(s, cs, n, b0);
+                let nextIdx = utf8NextFromLead(b0, cs, n);
                 let w = codepointWidthFactor(cp, isMono) * font.fsSize;
                 let overF = floatGtFlag(curAcc + w, budget);
                 let nextAcc = if (overF == 1) curAcc else curAcc + w;
@@ -399,31 +427,35 @@ verified def isCjkNoBreakStart(cp: Int): Bool =
     || cp == 12301 || cp == 12303 || cp == 12305 || cp == 65289
     || cp == 44 || cp == 46 || cp == 33 || cp == 63
 
-pub verified def wrapTextLines(font: FontSpec, maxW: Float, s: String): List String = {
+pub verified def wrapTextLinesWithWidth(font: FontSpec, maxW: Float, s: String): (List String, Float) = {
     let limit = maxFloat(font.fsSize * 1.5, maxW);
     let isMono = match font.fsFamily { FontMono -> true, _ -> false };
     let n = strLen(s);
-    if (n == 0) [""]
+    if (n == 0) ([""], 0.0)
     else {
         let linesRev: Cell (List String) = cellNew(Nil);
         let lineStart = cellNew(0);
         let cur = cellNew(0);
         let curW = cellNew(0.0);
+        let maxLineW = cellNew(0.0);
         while (cellGet(cur) < n)
             invariant 0 <= cellGet(lineStart) && cellGet(lineStart) <= cellGet(cur) && cellGet(cur) <= n
             decreases n - cellGet(cur)
         {
             let idx = cellGet(cur);
             let ls = cellGet(lineStart);
-            let cp = utf8DecodeCp(s, idx);
-            let nextIdx = utf8DecodeNext(s, idx, n);
+            let b0 = strByteAt(s, idx) & 255;
+            let cp = utf8CpFromLead(s, idx, n, b0);
+            let nextIdx = utf8NextFromLead(b0, idx, n);
             let prevW = cellGet(curW);
             let curLines = cellGet(linesRev);
             let cw = codepointWidthFactor(cp, isMono) * font.fsSize;
             let effLimit = if (isCjkNoBreakStart(cp)) limit + font.fsSize * 0.95 else limit;
             let overF = floatGtFlag(prevW + cw, effLimit);
             let wrapNow = if (cp != 10 && overF == 1 && idx > ls) 1 else 0;
-            let nextLines = if (cp == 10 || wrapNow == 1) Cons(strSlice(s, ls, idx), curLines) else curLines;
+            let finishedLine = cp == 10 || wrapNow == 1;
+            if (finishedLine && prevW > cellGet(maxLineW)) cellSet(maxLineW, prevW) else ();
+            let nextLines = if (finishedLine) Cons(strSlice(s, ls, idx), curLines) else curLines;
             let nextLs0 = if (wrapNow == 1) idx else ls;
             let nextLs = if (cp == 10) nextIdx else nextLs0;
             let nextW0 = if (wrapNow == 1) cw else prevW + cw;
@@ -433,10 +465,17 @@ pub verified def wrapTextLines(font: FontSpec, maxW: Float, s: String): List Str
             cellSet(curW, nextW);
             cellSet(cur, nextIdx)
         };
+        let tailW = cellGet(curW);
+        let bestW = if (tailW > cellGet(maxLineW)) tailW else cellGet(maxLineW);
         let tail = strSlice(s, cellGet(lineStart), n);
-        revListIter(Cons(tail, cellGet(linesRev)))
+        (revListIter(Cons(tail, cellGet(linesRev))), bestW)
     }
 }
+
+pub verified def wrapTextLines(font: FontSpec, maxW: Float, s: String): List String =
+    match wrapTextLinesWithWidth(font, maxW, s) {
+        (lines, _) -> lines,
+    }
 
 // ============================================================================
 // 8-Byte Word-Aligned Binary `DrawList`
