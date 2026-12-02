@@ -5,9 +5,9 @@ use crema.app.{HostBridge, MkHostBridge}
 
 pub extern "crema_host_present" def cremaHostPresent(
     words: MutArray Int64,
-    wordCount: Int,
+    wordCount: Int32,
     strs: MutArray String,
-    strCount: Int
+    strCount: Int32
 ): Void
 
 pub extern "crema_host_set_cursor" def cremaHostSetCursor(cursor: String): Void
@@ -15,7 +15,7 @@ pub extern "crema_host_focus_ime" def cremaHostFocusIme(inputId: String, value: 
 pub extern "crema_host_blur_ime" def cremaHostBlurIme(): Void
 
 pub def envHost(): HostBridge = MkHostBridge {
-    hbPresent: (w, wc, s, sc) -> cremaHostPresent(w, wc, s, sc),
+    hbPresent: (w, wc, s, sc) -> cremaHostPresent(w, intToI32(wc), s, intToI32(sc)),
     hbSetCursor: (c) -> cremaHostSetCursor(c),
     hbFocusIme: (id, v, x, y, w, h, px) -> cremaHostFocusIme(id, v, x, y, w, h, px),
     hbBlurIme: () -> cremaHostBlurIme(),
