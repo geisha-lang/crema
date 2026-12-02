@@ -125,16 +125,16 @@ export async function mountCremaApp(options = {}) {
   const computeBlinkOn = (now) => (now - lastCaretActivityMs < 480) || (Math.floor(now / 530) % 2 === 0);
 
   function readStr(ptr) {
-    const p = ptr >>> 0;
+    const p = Number(ptr) >>> 0;
     if (!p || !wasmExports) return "";
-    const len = wasmExports.gs_wasm_str_len(p) >>> 0;
+    const len = Number(wasmExports.gs_wasm_str_len(p)) >>> 0;
     if (!len) return "";
     return utf8Dec.decode(new Uint8Array(wasmExports.memory.buffer, p, len));
   }
 
   function writeStr(str) {
     const raw = utf8Enc.encode(String(str ?? ""));
-    const ptr = wasmExports.gs_wasm_alloc(raw.length + 1) >>> 0;
+    const ptr = Number(wasmExports.gs_wasm_alloc(raw.length + 1)) >>> 0;
     const view = new Uint8Array(wasmExports.memory.buffer, ptr, raw.length + 1);
     view.set(raw);
     view[raw.length] = 0;
@@ -683,27 +683,29 @@ export async function mountCremaApp(options = {}) {
 
   function executeBinaryDrawList(wordsPtr, wordCount, strsPtr, strCount) {
     presentCount++;
+    const wc = Number(wordCount) | 0;
+    const sc = Number(strCount) | 0;
     const buf = wasmExports.memory.buffer;
-    const wBase = (wordsPtr >>> 0) + 8;
-    const sBase = (strsPtr >>> 0) + 8;
-    const i32View = new Int32Array(buf, wBase, wordCount * 2);
-    const f64View = new Float64Array(buf, wBase, wordCount);
-    const strPtrs = strCount > 0 ? new Uint32Array(buf, sBase, strCount) : null;
-    const strs = new Array(strCount);
-    for (let i = 0; i < strCount; i++) strs[i] = readStr(strPtrs[i]);
+    const wBase = (Number(wordsPtr) >>> 0) + 8;
+    const sBase = (Number(strsPtr) >>> 0) + 8;
+    const i32View = new Int32Array(buf, wBase, wc * 2);
+    const f64View = new Float64Array(buf, wBase, wc);
+    const strPtrs = sc > 0 ? new Uint32Array(buf, sBase, sc) : null;
+    const strs = new Array(sc);
+    for (let i = 0; i < sc; i++) strs[i] = readStr(strPtrs[i]);
 
-    const needBytes = wordCount * 8;
+    const needBytes = wc * 8;
     if (snapWordBuf.byteLength < needBytes) {
       snapWordBuf = new ArrayBuffer(Math.max(needBytes, snapWordBuf.byteLength ? snapWordBuf.byteLength * 2 : 4096));
     }
-    new Float64Array(snapWordBuf, 0, wordCount).set(f64View);
+    new Float64Array(snapWordBuf, 0, wc).set(f64View);
     lastDrawSnap = {
-      i32: new Int32Array(snapWordBuf, 0, wordCount * 2),
-      f64: new Float64Array(snapWordBuf, 0, wordCount),
-      wordCount,
+      i32: new Int32Array(snapWordBuf, 0, wc * 2),
+      f64: new Float64Array(snapWordBuf, 0, wc),
+      wordCount: wc,
       strs,
     };
-    snapImeId = renderDrawListArrays(i32View, f64View, wordCount, (idx) => (idx >= 0 && idx < strCount ? strs[idx] : ""), false, null);
+    snapImeId = renderDrawListArrays(i32View, f64View, wc, (idx) => (idx >= 0 && idx < sc ? strs[idx] : ""), false, null);
   }
 
   function repaintCachedFrame(imeOnly = false) {
@@ -733,8 +735,9 @@ export async function mountCremaApp(options = {}) {
       sqrt: Math.sqrt,
       exp: Math.exp,
       gs_log: (ptr, len) => {
-        if (!wasmExports || !len) return;
-        const msg = utf8Dec.decode(new Uint8Array(wasmExports.memory.buffer, ptr >>> 0, len >>> 0));
+        const l = Number(len) >>> 0;
+        if (!wasmExports || !l) return;
+        const msg = utf8Dec.decode(new Uint8Array(wasmExports.memory.buffer, Number(ptr) >>> 0, l));
         if (msg.trim()) console.log("[crema]", msg.trimEnd());
       },
       crema_host_present: executeBinaryDrawList,
