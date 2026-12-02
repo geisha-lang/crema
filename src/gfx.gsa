@@ -533,8 +533,8 @@ pub verified def packI32Pair(lo: Int, hi: Int): Int64 = {
     lo64 | hi64
 }
 
-pub verified def unpackLo32(w: Int64): Int = i64ToInt(w)
-pub verified def unpackHi32(w: Int64): Int = i64ToInt(w >>> 32)
+pub verified def unpackLo32(w: Int64): Int = i32ToInt(i64ToI32(w))
+pub verified def unpackHi32(w: Int64): Int = i32ToInt(i64ToI32(w >>> 32))
 
 pub verified def drawListWithCap(initWordCap: Int, initStrCap: Int): DrawList = {
     let wc = maxInt(64, initWordCap);
