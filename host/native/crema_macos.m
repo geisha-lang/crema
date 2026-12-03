@@ -2,7 +2,7 @@
 //
 // Executes the exact same 8-byte word-aligned binary `DrawList` produced by `crema.gfx`
 // in a Retina `NSWindow` using CoreGraphics (`CGContextRef`) & CoreText (`NSAttributedString`),
-// allowing identical `.gsa` applications to compile to both WebAssembly and native macOS apps.
+// allowing identical `.sdr` applications to compile to both WebAssembly and native macOS apps.
 
 #import <Cocoa/Cocoa.h>
 #import <QuartzCore/QuartzCore.h>
@@ -11,11 +11,11 @@
 #include <stdlib.h>
 #include <string.h>
 
-// Geisha runtime & exported Crema entry points (note trailing `void *fv` closure param!)
+// Sidra runtime & exported Crema entry points (note trailing `void *fv` closure param!)
 extern void gc_init_with_stack(int64_t heap_words, void *stack_anchor);
 extern void gc_enable_generational(void);
 extern void *gc_alloc_atomic(int64_t bytes);
-extern void __geisha_crema_boot(void);
+extern void __sidra_crema_boot(void);
 extern void crema_init(double w, double h, void *fv);
 extern uint8_t crema_step_frame(double dt_ms, double w, double h, void *fv);
 extern void crema_pointer_move(double x, double y, void *fv);
@@ -24,7 +24,7 @@ extern void crema_pointer_drag(double sx, double sy, double cx, double cy, doubl
 extern void crema_scroll_wheel(double x, double y, double dy, void *fv);
 extern void crema_key_down(const char *key, void *fv);
 
-static const char *gs_dup_cstr(const char *src) {
+static const char *sdr_dup_cstr(const char *src) {
     if (!src) src = "";
     size_t len = strlen(src);
     char *dst = (char *)gc_alloc_atomic((int64_t)(len + 1));
@@ -201,7 +201,7 @@ static void cg_add_round_rect(CGContextRef cg, CGRect r, CGFloat rad) {
 - (void)keyDown:(NSEvent *)ev {
     NSString *chars = ev.charactersIgnoringModifiers;
     if (chars.length > 0) {
-        crema_key_down(gs_dup_cstr(chars.UTF8String), NULL);
+        crema_key_down(sdr_dup_cstr(chars.UTF8String), NULL);
     }
 }
 
@@ -493,7 +493,7 @@ int main(int argc, const char *argv[]) {
     uint64_t stack_anchor = 0;
     gc_init_with_stack(131072, &stack_anchor);
     gc_enable_generational();
-    __geisha_crema_boot();
+    __sidra_crema_boot();
 
     // Headless smoke-check mode for automated CI verification
     for (int i = 1; i < argc; i++) {
@@ -525,7 +525,7 @@ int main(int argc, const char *argv[]) {
                       styleMask:(NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable)
                         backing:NSBackingStoreBuffered
                           defer:NO];
-        [win setTitle:@"Crema — Pure Geisha Native UI & 2D Stage"];
+        [win setTitle:@"Crema — Pure Sidra Native UI & 2D Stage"];
         [win center];
 
         CremaCanvasView *view = [[CremaCanvasView alloc] initWithFrame:initRect];
