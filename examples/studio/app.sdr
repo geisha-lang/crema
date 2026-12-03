@@ -1,4 +1,4 @@
-// Crema Interactive Studio Showcase (`examples/studio/app.gsa`).
+// Crema Interactive Studio Showcase (`examples/studio/app.sdr`).
 //
 // Compiles unchanged to BOTH:
 //   1. `wasm-gc` WebAssembly (`build/studio.wasm` + `build/studio.mjs` + `host/web/crema.js`)
@@ -136,9 +136,9 @@ def initStudio(_vp: Rect): (StudioModel, Cmd StudioMsg) = (
         smSpeed: MkParamModel { pmTitle: "Motion Speed", pmValue: 75, pmMax: 100, pmColor: hexColor("#0d9488") },
         smDraft: "",
         smLogs: [
-            "[Crema] Declarative UI & 2D Stage framework running from pure Geisha source.",
+            "[Crema] Declarative UI & 2D Stage framework running from pure Sidra source.",
             "[Stage] Move pointer across the canvas to drive live 2-Bone IK; drag to pan, wheel to zoom.",
-            "[Targets] Same app.gsa builds for WebAssembly (Canvas2D) and native macOS (Cocoa/Quartz2D)."
+            "[Targets] Same app.sdr builds for WebAssembly (Canvas2D) and native macOS (Cocoa/Quartz2D)."
         ],
         smPulses: 0,
         smStatus: "2-Bone IK Ready",

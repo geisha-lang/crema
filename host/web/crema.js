@@ -1,6 +1,6 @@
 // Crema Web Host (`host/web/crema.js`)
 // Zero-dependency ES Module executing Crema's 8-byte word-aligned binary `DrawList`
-// from Geisha's native WebAssembly GC (`wasm-gc`) module onto HiDPI HTML5 Canvas2D,
+// from Sidra's native WebAssembly GC (`wasm-gc`) module onto HiDPI HTML5 Canvas2D,
 // with transparent `<input>` CJK IME proxy and native WasmGC memory management.
 
 const DEFAULT_FONTS = {
@@ -54,12 +54,12 @@ function deriveGlueUrl(resolvedWasmUrl) {
 function wrapInstanceExports(rawExports) {
   const wrapped = Object.assign(Object.create(null), rawExports);
   const toWasmStr =
-    typeof rawExports.__geisha_str_new === "function" &&
-    typeof rawExports.__geisha_str_set === "function"
+    typeof rawExports.__sidra_str_new === "function" &&
+    typeof rawExports.__sidra_str_set === "function"
       ? (s) => {
           const u = TEXT_ENCODER.encode(s == null ? "" : String(s));
-          const ref = rawExports.__geisha_str_new(u.length);
-          for (let i = 0; i < u.length; i++) rawExports.__geisha_str_set(ref, i, u[i]);
+          const ref = rawExports.__sidra_str_new(u.length);
+          for (let i = 0; i < u.length; i++) rawExports.__sidra_str_set(ref, i, u[i]);
           return ref;
         }
       : (s) => (s == null ? "" : String(s));

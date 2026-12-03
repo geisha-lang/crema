@@ -1,4 +1,4 @@
-// Crema Headless Verification Suite (`tests/spec.gsa`):
+// Crema Headless Verification Suite (`tests/spec.sdr`):
 // Tests binary `DrawList` word encoding, RGBA & CJK typography metrics, Flexbox `Fixed`/`Grow` layout,
 // `ScrollView` viewport hitbox clipping, `Functor` message mapping, `Camera2D` inverse projection,
 // Hit-Stop time dilation, 2-Bone Analytic IK precision (< 1e-5), and dirty-driven TEA `Runtime`.

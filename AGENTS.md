@@ -1,6 +1,6 @@
 # AGENTS.md — Maintenance & PR Rules (`crema`)
 
-Declarative UI & 2D game stage framework for Geisha (`wasm-gc` WebAssembly + `darwin-arm64` Cocoa/Quartz2D).
+Declarative UI & 2D game stage framework for Sidra (`wasm-gc` WebAssembly + `darwin-arm64` Cocoa/Quartz2D).
 
 ## Branch, Worktree & Pull Request Workflow (No Direct Push to `main`)
 
@@ -15,10 +15,10 @@ Declarative UI & 2D game stage framework for Geisha (`wasm-gc` WebAssembly + `da
 
 ## Dual-Host Parity & Verification
 
-- Any new opcode or host callback added to `src/gfx.gsa` or `src/host.gsa` **must** be implemented identically in both `host/web/crema.js` and `host/native/crema_macos.m`.
-- Core modules (`crema.gfx`, `crema.ui`, `crema.stage`, `crema.app`) must remain pure Geisha with zero host-specific FFI so `geisha test` runs headlessly on both Linux and macOS.
+- Any new opcode or host callback added to `src/gfx.sdr` or `src/host.sdr` **must** be implemented identically in both `host/web/crema.js` and `host/native/crema_macos.m`.
+- Core modules (`crema.gfx`, `crema.ui`, `crema.stage`, `crema.app`) must remain pure Sidra with zero host-specific FFI so `sidra test` runs headlessly on both Linux and macOS.
 - Verify locally before opening a PR:
   ```sh
-  geisha check
+  sidra check
   make test
   ```

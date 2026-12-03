@@ -1,6 +1,6 @@
 # Crema
 
-Declarative **UI & 2D Stage Framework** for [Geisha](https://github.com/geisha-lang/geisha.gsa), compiling the **exact same pure `.gsa` source** to both **WebAssembly GC (`wasm-gc` + HTML5 Canvas2D)** and **Native macOS (`arm64` Cocoa + CoreGraphics Quartz 2D)**.
+Declarative **UI & 2D Stage Framework** for [Sidra](https://github.com/sidra-lang/sidra.sdr), compiling the **exact same pure `.sdr` source** to both **WebAssembly GC (`wasm-gc` + HTML5 Canvas2D)** and **Native macOS (`arm64` Cocoa + CoreGraphics Quartz 2D)**.
 
 ## Architecture (`src/`)
 
@@ -19,12 +19,12 @@ Declarative **UI & 2D Stage Framework** for [Geisha](https://github.com/geisha-l
 
 ## Quick Start
 
-Add `crema` to any Geisha project via `geisha.toml`:
+Add `crema` to any Sidra project via `sidra.toml`:
 
 ```bash
-geisha add crema
+sidra add crema
 # or explicitly:
-geisha add github.com/geisha-lang/crema
+sidra add github.com/sidra-lang/crema
 ```
 
 Build and test this repository:
@@ -33,8 +33,8 @@ Build and test this repository:
 # Run headless framework test suite + build wasm-gc & native macOS Studio showcase + native smoke test
 make test
 
-# Or run unit tests directly with Geisha
-geisha test
+# Or run unit tests directly with Sidra
+sidra test
 
 # Run the native macOS Retina app directly
 ./build/crema-studio
@@ -45,7 +45,7 @@ make serve
 
 ## Minimal Example
 
-```geisha
+```sidra
 use std.option.Some
 use crema.ui.{themeLight, fillSpace, pad, gap, col, heading, button}
 use crema.app.{CmdNone, basicUiApp, runtimeCreate}
