@@ -153,21 +153,27 @@ let idleStepOverride = false;
 const wrappedMod = {
   ...studioMod,
   async instantiate(src, extraImports) {
-    capturedEnv = { imports: extraImports.env, exports: wrappedMod };
-    return await studioMod.instantiate(src, extraImports);
-  },
-  crema_pointer_click(x, y) {
-    if (fakeNextClickFocus) {
-      const fn = fakeNextClickFocus;
-      fakeNextClickFocus = null;
-      fn(x, y);
-      return;
-    }
-    return studioMod.crema_pointer_click(x, y);
-  },
-  crema_step_frame(dt, w, h) {
-    if (idleStepOverride) return false;
-    return studioMod.crema_step_frame(dt, w, h);
+    const inst = await studioMod.instantiate(src, extraImports);
+    const baseExports = inst.exports;
+    capturedEnv = { imports: extraImports.env, exports: baseExports };
+    return {
+      exports: {
+        ...baseExports,
+        crema_pointer_click(x, y) {
+          if (fakeNextClickFocus) {
+            const fn = fakeNextClickFocus;
+            fakeNextClickFocus = null;
+            fn(x, y);
+            return;
+          }
+          return baseExports.crema_pointer_click(x, y);
+        },
+        crema_step_frame(dt, w, h) {
+          if (idleStepOverride) return 0;
+          return baseExports.crema_step_frame(dt, w, h);
+        },
+      },
+    };
   },
 };
 
@@ -314,4 +320,93 @@ imeInput.dispatchEvent("compositionend");
 assert.equal(imeInput.value, "你好", "compositionend must keep 你好 and not revert to stale snapshot ni");
 capturedEnv.imports.crema_host_blur_ime();
 
-console.log("  [PASS] crema.js IME: real padX, initial-focus/composing/model-sync, blink/DPR repaint & clean blur");
+// 11. Relative wasmUrl resolution (bare "studio.wasm" & "./studio.wasm" against document.baseURI, no options.module)
+function makeFreshCanvas() {
+  return {
+    ...makeEventTarget(),
+    width: 0,
+    height: 0,
+    clientWidth: 640,
+    clientHeight: 400,
+    style: { width: "", height: "", cursor: "default" },
+    getContext() {
+      return ctx2d;
+    },
+    getBoundingClientRect() {
+      return { left: 0, top: 0, width: 640, height: 400 };
+    },
+  };
+}
+
+const fetchedUrls = [];
+globalThis.document.baseURI = pathToFileURL(path.join(rootDir, "build", "index.html")).href;
+globalThis.fetch = async (url) => {
+  fetchedUrls.push(String(url));
+  const parsed = String(url).startsWith("file://") ? new URL(String(url)) : null;
+  if (parsed) {
+    parsed.search = "";
+    parsed.hash = "";
+  }
+  const targetPath = parsed ? fileURLToPath(parsed) : wasmPath;
+  return {
+    arrayBuffer: async () => fs.readFileSync(targetPath).buffer,
+  };
+};
+
+const bareApp = await mountCremaApp({
+  canvas: makeFreshCanvas(),
+  imeInput: null,
+  wasmUrl: "studio.wasm",
+});
+assert.equal(bareApp.stats().presentCount, 1, 'bare wasmUrl "studio.wasm" must mount and present initial frame');
+assert.equal(
+  fetchedUrls[fetchedUrls.length - 1],
+  pathToFileURL(wasmPath).href,
+  'bare wasmUrl "studio.wasm" must resolve against document.baseURI'
+);
+
+// 12. Multi-instance isolation: two canvases mounted from the same relative "./studio.wasm" URL
+const appA = await mountCremaApp({
+  canvas: makeFreshCanvas(),
+  imeInput: null,
+  wasmUrl: "./studio.wasm",
+});
+const appB = await mountCremaApp({
+  canvas: makeFreshCanvas(),
+  imeInput: null,
+  wasmUrl: "./studio.wasm",
+});
+assert.deepEqual(
+  [appA.stats().presentCount, appB.stats().presentCount],
+  [1, 1],
+  "two mounted canvases must each present once initially"
+);
+assert.notEqual(appA.exports, appB.exports, "each mounted canvas must own distinct instance exports");
+
+// Stepping instance A must present ONLY on canvas A (not canvas B!)
+appA.step(16.6);
+assert.deepEqual(
+  [appA.stats().presentCount, appB.stats().presentCount],
+  [2, 1],
+  "stepping canvas A must increment only canvas A's presentCount"
+);
+
+// Stepping instance B must present ONLY on canvas B
+appB.step(16.6);
+assert.deepEqual(
+  [appA.stats().presentCount, appB.stats().presentCount],
+  [2, 2],
+  "stepping canvas B must increment only canvas B's presentCount"
+);
+
+// String-taking export on instance A must work via A's own instance without perturbing B
+appA.key("ArrowRight");
+appA.exports.crema_text_input("note-input", "alpha");
+appA.step(16.6);
+assert.deepEqual(
+  [appA.stats().presentCount, appB.stats().presentCount],
+  [3, 2],
+  "string exports + step on instance A must stay isolated from instance B"
+);
+
+console.log("  [PASS] crema.js IME, relative URL lookup & multi-instance canvas isolation verified");

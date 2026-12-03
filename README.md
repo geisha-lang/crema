@@ -14,7 +14,7 @@ Declarative **UI & 2D Stage Framework** for [Geisha](https://github.com/geisha-l
 
 ## Dual Hosts (`host/`)
 
-- **`host/web/crema.js`**: Zero-dependency ES Module reading `Int32Array` / `Float64Array` directly out of `wasmExports.memory.buffer` with zero string splitting, transparent `<input>` CJK IME proxy, pluggable `extraImports` / `onClearBg` / `fonts` hooks, and frame-boundary `gs_wasm_gc_collect()`.
+- **`host/web/crema.js`**: Zero-dependency ES Module consuming the WasmGC companion `.mjs` glue with `BigInt64Array` / `string[]` `DrawList` snapshots, per-canvas isolated `WebAssembly.Instance` exports, transparent `<input>` CJK IME proxy, pluggable `extraImports` / `onClearBg` / `fonts` hooks, and browser-managed WasmGC memory.
 - **`host/native/crema_macos.m`**: Zero-dependency Objective-C Cocoa + CoreGraphics Quartz 2D host executing the identical 16 binary opcodes in a native Retina `NSWindow`.
 
 ## Quick Start

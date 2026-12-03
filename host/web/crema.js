@@ -25,9 +25,69 @@ function unpackCssColor(col) {
   return cached;
 }
 
+const TEXT_ENCODER = new TextEncoder();
+
+function resolveAssetUrl(url) {
+  if (!url || typeof url !== "string") return "";
+  try {
+    const base =
+      (typeof document !== "undefined" && document && document.baseURI) ||
+      (typeof location !== "undefined" && location && location.href) ||
+      import.meta.url;
+    return new URL(url, base).href;
+  } catch (_) {
+    return url;
+  }
+}
+
+function deriveGlueUrl(resolvedWasmUrl) {
+  if (!resolvedWasmUrl) return "";
+  try {
+    const u = new URL(resolvedWasmUrl);
+    u.pathname = u.pathname.replace(/\.wasm$/, ".mjs");
+    return u.href;
+  } catch (_) {
+    return resolvedWasmUrl.replace(/\.wasm(\?[^#]*)?(#.*)?$/, ".mjs$1$2");
+  }
+}
+
+function wrapInstanceExports(rawExports) {
+  const wrapped = Object.assign(Object.create(null), rawExports);
+  const toWasmStr =
+    typeof rawExports.__geisha_str_new === "function" &&
+    typeof rawExports.__geisha_str_set === "function"
+      ? (s) => {
+          const u = TEXT_ENCODER.encode(s == null ? "" : String(s));
+          const ref = rawExports.__geisha_str_new(u.length);
+          for (let i = 0; i < u.length; i++) rawExports.__geisha_str_set(ref, i, u[i]);
+          return ref;
+        }
+      : (s) => (s == null ? "" : String(s));
+
+  if (typeof rawExports.crema_step_frame === "function") {
+    wrapped.crema_step_frame = (dt, w, h) => rawExports.crema_step_frame(dt, w, h) !== 0;
+  }
+  if (typeof rawExports.crema_text_input === "function") {
+    wrapped.crema_text_input = (id, val) =>
+      rawExports.crema_text_input(toWasmStr(id), toWasmStr(val));
+  }
+  if (typeof rawExports.crema_text_submit === "function") {
+    wrapped.crema_text_submit = (id) => rawExports.crema_text_submit(toWasmStr(id));
+  }
+  if (typeof rawExports.crema_key_down === "function") {
+    wrapped.crema_key_down = (key) => rawExports.crema_key_down(toWasmStr(key));
+  }
+  return wrapped;
+}
+
 export async function mountCremaApp(options = {}) {
   const canvas = options.canvas || document.getElementById("crema-canvas");
-  const imeInput = options.imeInput || document.getElementById("crema-ime");
+  const imeInput =
+    "imeInput" in options
+      ? options.imeInput
+      : typeof document !== "undefined" && typeof document.getElementById === "function"
+        ? document.getElementById("crema-ime")
+        : null;
   const wasmUrl = options.wasmUrl || "./app.wasm";
   const assetsPrefix = options.assetsPrefix || "";
   const fitVisualViewport = options.fitVisualViewport !== false;
@@ -695,9 +755,14 @@ export async function mountCremaApp(options = {}) {
     );
   }
 
-  const glueUrl = options.glueUrl || wasmUrl.replace(/\.wasm(\?.*)?$/, ".mjs$1");
-  const wasmMod = options.module || (await import(glueUrl));
-  const wasmBytes = options.wasmBytes || (wasmUrl ? new Uint8Array(await (await fetch(wasmUrl)).arrayBuffer()) : null);
+  const resolvedWasmUrl = resolveAssetUrl(wasmUrl);
+  const resolvedGlueUrl = options.glueUrl
+    ? resolveAssetUrl(options.glueUrl)
+    : deriveGlueUrl(resolvedWasmUrl);
+  const wasmMod = options.module || (await import(resolvedGlueUrl));
+  const wasmBytes =
+    options.wasmBytes ||
+    (resolvedWasmUrl ? new Uint8Array(await (await fetch(resolvedWasmUrl)).arrayBuffer()) : null);
   const envImports = {
     crema_host_present: executeBinaryDrawList,
     crema_host_set_cursor: (cur) => {
@@ -746,9 +811,12 @@ export async function mountCremaApp(options = {}) {
     },
     ...(options.extraImports ? options.extraImports({ readStr, writeStr, invokeWasm, getExports: () => wasmExports }) : {}),
   };
-  await wasmMod.instantiate(wasmBytes, { env: envImports });
+  const wasmInstance = await wasmMod.instantiate(wasmBytes, { env: envImports });
 
-  wasmExports = wasmMod;
+  wasmExports =
+    wasmInstance && wasmInstance.exports
+      ? wrapInstanceExports(wasmInstance.exports)
+      : wasmMod;
   if (options.beforeInit) {
     await options.beforeInit({ exports: wasmExports, readStr, writeStr, invokeWasm, cssW, cssH: layoutH });
   }
