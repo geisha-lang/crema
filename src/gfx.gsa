@@ -1,6 +1,6 @@
 // Crema Layer 0 (`crema.gfx`):
 // 8-byte word-aligned binary `DrawList`, RGBA color algebra, CJK-aware typography metrics,
-// and portable 2D geometry primitives shared across `wasm32` (Web) and `native` (macOS/C) hosts.
+// and portable 2D geometry primitives shared across `wasm-gc` (Web) and `native` (macOS/C) hosts.
 
 use std.option.{Option, Some, None}
 use std.list.{listLen, listRev, listAppend}
@@ -10,12 +10,7 @@ use std.buf.{bufNew, bufPushByte, bufToString}
 // Portable IEEE-754 Math & Numeric Helpers
 // ============================================================================
 
-pub extern "sin" def sin(x: Float): Float
-pub extern "cos" def cos(x: Float): Float
-pub extern "acos" def acos(x: Float): Float
-pub extern "atan2" def atan2(y: Float, x: Float): Float
-pub extern "sqrt" def sqrt(x: Float): Float
-pub extern "exp" def exp(x: Float): Float
+pub use std.math.{sin, cos, acos, atan2, sqrt, exp}
 
 pub verified def pi(): Float = 3.141592653589793
 pub verified def degToRad(deg: Float): Float = deg * 3.141592653589793 / 180.0
@@ -610,10 +605,11 @@ verified def growWordsArr(curArr: MutArray Int64, rawLen: Int, rawExtra: Int): (
             let nextNc = if (curNc <= 1073741823) curNc * 2 else 2147483647;
             cellSet(nc, nextNc)
         };
-        let nextArr: MutArray Int64 = arrayNewZeroed(cellGet(nc));
+        let nextCap = maxInt(cellGet(nc), curLen);
+        let nextArr: MutArray Int64 = arrayNewZeroed(nextCap);
         let i = cellNew(0);
         while (cellGet(i) < curLen)
-            invariant 0 <= cellGet(i) && cellGet(i) <= curLen
+            invariant 0 <= cellGet(i) && cellGet(i) <= curLen && curLen <= nextCap && arrayLen(nextArr) == nextCap
         {
             let idx = cellGet(i);
             arraySet(nextArr, idx, arrayGet(curArr, idx));
@@ -638,11 +634,11 @@ verified def internStrArr(curArr: MutArray String, rawLen: Int, s: String): (Mut
         arraySet(curArr, curLen, s);
         (curArr, false, curLen)
     } else {
-        let nextCap = if (curCap <= 1073741822) maxInt(16, curCap * 2) else 2147483647;
+        let nextCap = if (curCap <= 1073741822) maxInt(16, curCap * 2) else maxInt(curCap, 2147483647);
         let nextArr = arrayNew(nextCap, "");
         let i = cellNew(0);
         while (cellGet(i) < curLen)
-            invariant 0 <= cellGet(i) && cellGet(i) <= curLen && arrayLen(nextArr) == nextCap
+            invariant 0 <= cellGet(i) && cellGet(i) <= curLen && curLen <= nextCap && arrayLen(nextArr) == nextCap
         {
             let idx = cellGet(i);
             arraySet(nextArr, idx, arrayGet(curArr, idx));

@@ -1,6 +1,6 @@
 # AGENTS.md — Maintenance & PR Rules (`crema`)
 
-Declarative UI & 2D game stage framework for Geisha (`wasm32` WebAssembly + `darwin-arm64` Cocoa/Quartz2D).
+Declarative UI & 2D game stage framework for Geisha (`wasm-gc` WebAssembly + `darwin-arm64` Cocoa/Quartz2D).
 
 ## Branch, Worktree & Pull Request Workflow (No Direct Push to `main`)
 

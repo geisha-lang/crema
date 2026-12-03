@@ -1,7 +1,7 @@
 // Crema Web Host (`host/web/crema.js`)
 // Zero-dependency ES Module executing Crema's 8-byte word-aligned binary `DrawList`
-// directly out of WebAssembly linear memory onto HiDPI HTML5 Canvas2D, with
-// transparent `<input>` CJK IME proxy and frame-boundary Mark-Sweep GC.
+// from Geisha's native WebAssembly GC (`wasm-gc`) module onto HiDPI HTML5 Canvas2D,
+// with transparent `<input>` CJK IME proxy and native WasmGC memory management.
 
 const DEFAULT_FONTS = {
   sans: 'system-ui, -apple-system, "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", sans-serif',
@@ -40,8 +40,6 @@ export async function mountCremaApp(options = {}) {
   };
 
   const ctx = canvas.getContext("2d", { alpha: false });
-  const utf8Dec = new TextDecoder("utf-8");
-  const utf8Enc = new TextEncoder();
 
   let cssW = Math.max(320, canvas.clientWidth || window.innerWidth);
   let cssH = Math.max(220, canvas.clientHeight || window.innerHeight);
@@ -107,8 +105,6 @@ export async function mountCremaApp(options = {}) {
   }
 
   let wasmExports = null;
-  let callDepth = 0;
-  let lastGcLive = 0;
   let activeImeId = "";
   let lastImeKey = "none";
   let lastCaretActivityMs = 0;
@@ -124,37 +120,16 @@ export async function mountCremaApp(options = {}) {
 
   const computeBlinkOn = (now) => (now - lastCaretActivityMs < 480) || (Math.floor(now / 530) % 2 === 0);
 
-  function readStr(ptr) {
-    const p = ptr >>> 0;
-    if (!p || !wasmExports) return "";
-    const len = wasmExports.gs_wasm_str_len(p) >>> 0;
-    if (!len) return "";
-    return utf8Dec.decode(new Uint8Array(wasmExports.memory.buffer, p, len));
+  function readStr(val) {
+    return val == null ? "" : String(val);
   }
 
   function writeStr(str) {
-    const raw = utf8Enc.encode(String(str ?? ""));
-    const ptr = wasmExports.gs_wasm_alloc(raw.length + 1) >>> 0;
-    const view = new Uint8Array(wasmExports.memory.buffer, ptr, raw.length + 1);
-    view.set(raw);
-    view[raw.length] = 0;
-    return ptr;
+    return str == null ? "" : String(str);
   }
 
   function invokeWasm(fn) {
-    callDepth++;
-    try {
-      return fn();
-    } finally {
-      callDepth--;
-      if (callDepth === 0 && wasmExports) {
-        const live = wasmExports.gs_wasm_heap_live() >>> 0;
-        if (live > lastGcLive + Math.max(1048576, lastGcLive)) {
-          wasmExports.gs_wasm_gc_collect();
-          lastGcLive = wasmExports.gs_wasm_heap_live() >>> 0;
-        }
-      }
-    }
+    return fn();
   }
 
   function syncImeBox(info) {
@@ -681,29 +656,29 @@ export async function mountCremaApp(options = {}) {
     return seenImeId;
   }
 
-  function executeBinaryDrawList(wordsPtr, wordCount, strsPtr, strCount) {
+  function executeBinaryDrawList(words, wordCount, strs, strCount) {
     presentCount++;
-    const buf = wasmExports.memory.buffer;
-    const wBase = (wordsPtr >>> 0) + 8;
-    const sBase = (strsPtr >>> 0) + 8;
-    const i32View = new Int32Array(buf, wBase, wordCount * 2);
-    const f64View = new Float64Array(buf, wBase, wordCount);
-    const strPtrs = strCount > 0 ? new Uint32Array(buf, sBase, strCount) : null;
-    const strs = new Array(strCount);
-    for (let i = 0; i < strCount; i++) strs[i] = readStr(strPtrs[i]);
+    const wc = Number(wordCount) | 0;
+    const sc = Number(strCount) | 0;
+    const rawBuf = words.buffer;
+    const rawOff = words.byteOffset || 0;
+    const i32View = new Int32Array(rawBuf, rawOff, wc * 2);
+    const f64View = new Float64Array(rawBuf, rawOff, wc);
+    const strList = new Array(sc);
+    for (let i = 0; i < sc; i++) strList[i] = readStr(strs[i]);
 
-    const needBytes = wordCount * 8;
+    const needBytes = wc * 8;
     if (snapWordBuf.byteLength < needBytes) {
       snapWordBuf = new ArrayBuffer(Math.max(needBytes, snapWordBuf.byteLength ? snapWordBuf.byteLength * 2 : 4096));
     }
-    new Float64Array(snapWordBuf, 0, wordCount).set(f64View);
+    new Float64Array(snapWordBuf, 0, wc).set(f64View);
     lastDrawSnap = {
-      i32: new Int32Array(snapWordBuf, 0, wordCount * 2),
-      f64: new Float64Array(snapWordBuf, 0, wordCount),
-      wordCount,
-      strs,
+      i32: new Int32Array(snapWordBuf, 0, wc * 2),
+      f64: new Float64Array(snapWordBuf, 0, wc),
+      wordCount: wc,
+      strs: strList,
     };
-    snapImeId = renderDrawListArrays(i32View, f64View, wordCount, (idx) => (idx >= 0 && idx < strCount ? strs[idx] : ""), false, null);
+    snapImeId = renderDrawListArrays(i32View, f64View, wc, (idx) => (idx >= 0 && idx < sc ? strList[idx] : ""), false, null);
   }
 
   function repaintCachedFrame(imeOnly = false) {
@@ -720,81 +695,60 @@ export async function mountCremaApp(options = {}) {
     );
   }
 
-  const fetchResp = await fetch(wasmUrl);
-  const contentType = fetchResp.headers && typeof fetchResp.headers.get === "function"
-    ? (fetchResp.headers.get("content-type") || "")
-    : "";
-  const wasmImports = {
-    env: {
-      sin: Math.sin,
-      cos: Math.cos,
-      acos: Math.acos,
-      atan2: Math.atan2,
-      sqrt: Math.sqrt,
-      exp: Math.exp,
-      gs_log: (ptr, len) => {
-        if (!wasmExports || !len) return;
-        const msg = utf8Dec.decode(new Uint8Array(wasmExports.memory.buffer, ptr >>> 0, len >>> 0));
-        if (msg.trim()) console.log("[crema]", msg.trimEnd());
-      },
-      crema_host_present: executeBinaryDrawList,
-      crema_host_set_cursor: (curPtr) => {
-        const nextCur = readStr(curPtr) || "default";
-        if (canvas.style.cursor !== nextCur) canvas.style.cursor = nextCur;
-      },
-      crema_host_focus_ime: (idPtr, valPtr, x, y, w, h, padX) => {
-        const id = readStr(idPtr);
-        const val = readStr(valPtr);
-        const effPadX = Number.isFinite(padX) ? padX : 8;
-        activeImeId = id;
-        lastDispatchedImeVal = val;
-        lastCaretActivityMs = performance.now();
-        syncImeBox({ id, val, x, y, w, h, padX: effPadX });
-        if (imeInput) {
-          imeInput.value = val;
-          imeInput.focus({ preventScroll: true });
-          let caretPos = val.length;
-          if (pendingClickX !== null) {
-            const fontStr = (lastImeRender && lastImeRender.id === id)
-              ? lastImeRender.font
-              : `400 14px ${fonts.sans}`;
-            const scrollX = (lastImeRender && lastImeRender.id === id) ? lastImeRender.scrollX : 0;
-            caretPos = caretIndexFromX(val, pendingClickX, x, effPadX, scrollX, fontStr);
-            pendingFocusClick = { id, x: pendingClickX, scrollX };
-          }
-          try { imeInput.setSelectionRange(caretPos, caretPos); } catch (_) {}
-        }
-      },
-      crema_host_blur_ime: () => {
-        const wasFocused = !!(imeInput && document.activeElement === imeInput);
-        activeImeId = "";
-        isComposing = false;
-        lastDispatchedImeVal = "";
-        pendingClickX = null;
-        pendingFocusClick = null;
-        lastImeRender = null;
-        syncImeBox(null);
-        if (imeInput) {
-          try { imeInput.setSelectionRange(0, 0); } catch (_) {}
-          if (wasFocused) {
-            blurringFromHost = true;
-            try { imeInput.blur(); } finally { blurringFromHost = false; }
-          }
-        }
-      },
-      ...(options.extraImports ? options.extraImports({ readStr, writeStr, invokeWasm, getExports: () => wasmExports }) : {}),
+  const glueUrl = options.glueUrl || wasmUrl.replace(/\.wasm(\?.*)?$/, ".mjs$1");
+  const wasmMod = options.module || (await import(glueUrl));
+  const wasmBytes = options.wasmBytes || (wasmUrl ? new Uint8Array(await (await fetch(wasmUrl)).arrayBuffer()) : null);
+  const envImports = {
+    crema_host_present: executeBinaryDrawList,
+    crema_host_set_cursor: (cur) => {
+      const nextCur = readStr(cur) || "default";
+      if (canvas.style.cursor !== nextCur) canvas.style.cursor = nextCur;
     },
+    crema_host_focus_ime: (rawId, rawVal, x, y, w, h, padX) => {
+      const id = readStr(rawId);
+      const val = readStr(rawVal);
+      const effPadX = Number.isFinite(padX) ? padX : 8;
+      activeImeId = id;
+      lastDispatchedImeVal = val;
+      lastCaretActivityMs = performance.now();
+      syncImeBox({ id, val, x, y, w, h, padX: effPadX });
+      if (imeInput) {
+        imeInput.value = val;
+        imeInput.focus({ preventScroll: true });
+        let caretPos = val.length;
+        if (pendingClickX !== null) {
+          const fontStr = (lastImeRender && lastImeRender.id === id)
+            ? lastImeRender.font
+            : `400 14px ${fonts.sans}`;
+          const scrollX = (lastImeRender && lastImeRender.id === id) ? lastImeRender.scrollX : 0;
+          caretPos = caretIndexFromX(val, pendingClickX, x, effPadX, scrollX, fontStr);
+          pendingFocusClick = { id, x: pendingClickX, scrollX };
+        }
+        try { imeInput.setSelectionRange(caretPos, caretPos); } catch (_) {}
+      }
+    },
+    crema_host_blur_ime: () => {
+      const wasFocused = !!(imeInput && document.activeElement === imeInput);
+      activeImeId = "";
+      isComposing = false;
+      lastDispatchedImeVal = "";
+      pendingClickX = null;
+      pendingFocusClick = null;
+      lastImeRender = null;
+      syncImeBox(null);
+      if (imeInput) {
+        try { imeInput.setSelectionRange(0, 0); } catch (_) {}
+        if (wasFocused) {
+          blurringFromHost = true;
+          try { imeInput.blur(); } finally { blurringFromHost = false; }
+        }
+      }
+    },
+    ...(options.extraImports ? options.extraImports({ readStr, writeStr, invokeWasm, getExports: () => wasmExports }) : {}),
   };
-  const { instance } =
-    typeof WebAssembly.instantiateStreaming === "function" &&
-    contentType.includes("application/wasm") &&
-    fetchResp.ok
-      ? await WebAssembly.instantiateStreaming(fetchResp, wasmImports)
-      : await WebAssembly.instantiate(await fetchResp.arrayBuffer(), wasmImports);
+  await wasmMod.instantiate(wasmBytes, { env: envImports });
 
-  wasmExports = instance.exports;
-  invokeWasm(() => wasmExports.__geisha_init());
-  lastGcLive = wasmExports.gs_wasm_heap_live() >>> 0;
+  wasmExports = wasmMod;
   if (options.beforeInit) {
     await options.beforeInit({ exports: wasmExports, readStr, writeStr, invokeWasm, cssW, cssH: layoutH });
   }
@@ -1004,8 +958,8 @@ export async function mountCremaApp(options = {}) {
     stats: () => ({
       frameCount,
       presentCount,
-      heapLiveBytes: wasmExports.gs_wasm_heap_live() >>> 0,
-      heapUsedBytes: wasmExports.gs_wasm_heap_used() >>> 0,
+      heapLiveBytes: 0,
+      heapUsedBytes: 0,
     }),
     click: (x, y) => invokeWasm(() => wasmExports.crema_pointer_click(x, y)),
     move: (x, y) => invokeWasm(() => wasmExports.crema_pointer_move(x, y)),
