@@ -5,7 +5,7 @@
 
 use std.option.{Option, Some, None}
 use std.list.{listAppend, listMap}
-use std.map.{StrMap, strMapNew, strMapGet, strMapInsert}
+use std.map.{Map, mapNew, mapGet, mapInsert}
 use std.control.{Functor, fmap}
 use crema.gfx.{
     Vec2, vec2, Rect, rect, minFloat, maxFloat, clampFloat,
@@ -66,7 +66,7 @@ pub verified def mapCmd(f: a -> b, cmd: Cmd a): Cmd b = match cmd {
 }
 
 instance Functor Cmd {
-    def fmap(f, cmd) = mapCmd(f, cmd)
+    def fmap(cmd, f) = mapCmd(f, cmd)
 }
 
 pub verified def cmdNone(): Cmd msg = CmdNone
@@ -135,7 +135,7 @@ pub data Runtime model msg {
         rtFocusedInput: Cell String,
         rtInputHandler: Cell (Option (String -> msg)),
         rtSubmitMsg: Cell (Option msg),
-        rtScrollOffsets: StrMap Float,
+        rtScrollOffsets: Map String Float,
         rtHits: Cell (List (PlacedHitbox msg)),
         rtScrolls: Cell (List PlacedScroll),
         rtDrags: Cell (List (PlacedDrag msg)),
@@ -163,11 +163,11 @@ verified def runCmdQueue(rt: Runtime model msg, firstCmd: Cmd msg): Void = {
                     },
                     CmdPerform(eff) -> eff(),
                     CmdScrollTo(sid, off) -> {
-                        strMapInsert(rt.rtScrollOffsets, sid, maxFloat(0.0, off));
+                        mapInsert(rt.rtScrollOffsets, sid, maxFloat(0.0, off));
                         cellSet(rt.rtDirty, true)
                     },
                     CmdScrollToBottom(sid) -> {
-                        strMapInsert(rt.rtScrollOffsets, sid, scrollPinnedSentinel());
+                        mapInsert(rt.rtScrollOffsets, sid, scrollPinnedSentinel());
                         cellSet(rt.rtDirty, true)
                     },
                     CmdBlurIme -> {
@@ -210,7 +210,7 @@ pub verified def runtimeCreate(cfg: AppConfig model msg, width: Float, height: F
         rtFocusedInput: cellNew(""),
         rtInputHandler: cellNew(None),
         rtSubmitMsg: cellNew(None),
-        rtScrollOffsets: strMapNew(),
+        rtScrollOffsets: mapNew(),
         rtHits: cellNew(Nil),
         rtScrolls: cellNew(Nil),
         rtDrags: cellNew(Nil),
@@ -261,10 +261,10 @@ pub verified def rtRenderOffscreen(rt: Runtime model msg): DrawList = {
     while (match cellGet(sCur) { Nil -> false, _ -> true }) {
         match cellGet(sCur) {
             Cons(sz, rest) -> {
-                match strMapGet(rt.rtScrollOffsets, sz.psId) {
+                match mapGet(rt.rtScrollOffsets, sz.psId) {
                     Some(curOff) ->
                         if (sz.psStickyDefault && curOff >= scrollPinnedSentinel() - 10.0) ()
-                        else if (curOff > sz.psMaxScroll) strMapInsert(rt.rtScrollOffsets, sz.psId, sz.psMaxScroll)
+                        else if (curOff > sz.psMaxScroll) mapInsert(rt.rtScrollOffsets, sz.psId, sz.psMaxScroll)
                         else (),
                     None -> (),
                 };
@@ -367,7 +367,7 @@ pub verified def rtPointerClick(rt: Runtime model msg, x: Float, y: Float): Void
 }
 
 verified def applyScrollZoneDelta(rt: Runtime model msg, sz: PlacedScroll, deltaY: Float): Void = {
-    let prev = match strMapGet(rt.rtScrollOffsets, sz.psId) {
+    let prev = match mapGet(rt.rtScrollOffsets, sz.psId) {
         Some(v) ->
             if (sz.psStickyDefault && v >= scrollPinnedSentinel() - 10.0) sz.psMaxScroll
             else minFloat(sz.psMaxScroll, v),
@@ -379,13 +379,13 @@ verified def applyScrollZoneDelta(rt: Runtime model msg, sz: PlacedScroll, delta
             scrollPinnedSentinel()
         else clamped;
     if (clamped != prev || (sz.psStickyDefault && stored == scrollPinnedSentinel() && prev < sz.psMaxScroll)) {
-        strMapInsert(rt.rtScrollOffsets, sz.psId, stored);
+        mapInsert(rt.rtScrollOffsets, sz.psId, stored);
         cellSet(rt.rtDirty, true)
     } else ()
 }
 
 pub verified def rtIsPinnedBottom(rt: Runtime model msg, scrollId: String): Bool =
-    match strMapGet(rt.rtScrollOffsets, scrollId) {
+    match mapGet(rt.rtScrollOffsets, scrollId) {
         None -> true,
         Some(v) -> v >= scrollPinnedSentinel() - 10.0,
     }

@@ -3,7 +3,9 @@ version = "0.3.1"
 src_dir = "src"
 tests = ["tests/spec.gsa"]
 
-[target.wasm32]
+[target.wasm-gc]
+owns_main = true
+dts = true
 exports = [
   "crema_init",
   "crema_step_frame",

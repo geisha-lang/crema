@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, "..");
 const wasmPath = path.join(rootDir, "build", "studio.wasm");
+const gluePath = path.join(rootDir, "build", "studio.mjs");
 
 function makeEventTarget() {
   const listeners = new Map();
@@ -143,36 +144,31 @@ globalThis.fetch = async () => ({
 });
 globalThis.Image = class {};
 
-const { mountCremaApp } = await import(path.join(rootDir, "host", "web", "crema.js"));
+const { mountCremaApp } = await import(pathToFileURL(path.join(rootDir, "host", "web", "crema.js")).href);
+const studioMod = await import(pathToFileURL(gluePath).href);
 
 let capturedEnv = null;
 let fakeNextClickFocus = null;
 let idleStepOverride = false;
-const origInstantiate = WebAssembly.instantiate;
-WebAssembly.instantiate = async (bytes, imports) => {
-  const res = await origInstantiate(bytes, imports);
-  const rawExports = res.instance.exports;
-  const wrappedExports = {};
-  for (const key of Object.keys(rawExports)) {
-    wrappedExports[key] = rawExports[key];
-  }
-  const origClick = rawExports.crema_pointer_click;
-  const origStep = rawExports.crema_step_frame;
-  wrappedExports.crema_pointer_click = (x, y) => {
+const wrappedMod = {
+  ...studioMod,
+  async instantiate(src, extraImports) {
+    capturedEnv = { imports: extraImports.env, exports: wrappedMod };
+    return await studioMod.instantiate(src, extraImports);
+  },
+  crema_pointer_click(x, y) {
     if (fakeNextClickFocus) {
       const fn = fakeNextClickFocus;
       fakeNextClickFocus = null;
       fn(x, y);
       return;
     }
-    return origClick(x, y);
-  };
-  wrappedExports.crema_step_frame = (dt, w, h) => {
-    if (idleStepOverride) return 0;
-    return origStep(dt, w, h);
-  };
-  capturedEnv = { imports: imports.env, exports: wrappedExports };
-  return { instance: { exports: wrappedExports }, module: res.module };
+    return studioMod.crema_pointer_click(x, y);
+  },
+  crema_step_frame(dt, w, h) {
+    if (idleStepOverride) return false;
+    return studioMod.crema_step_frame(dt, w, h);
+  },
 };
 
 let helperCtx = null;
@@ -180,6 +176,7 @@ await mountCremaApp({
   canvas,
   imeInput,
   wasmUrl: "studio.wasm",
+  module: wrappedMod,
   width: 960,
   height: 640,
   beforeInit(info) {
@@ -192,15 +189,9 @@ const idPtr = strPtr("note-input");
 const valPtr = strPtr("HelloWorld");
 
 function emitImeFrame(idStr, valStr, padX = 8) {
-  const mem = capturedEnv.exports.memory;
-  const wordsPtr = capturedEnv.exports.gs_wasm_alloc(8 + 10 * 8) >>> 0;
-  const strsPtr = capturedEnv.exports.gs_wasm_alloc(8 + 3 * 4) >>> 0;
-  const s0 = strPtr(idStr);
-  const s1 = strPtr(valStr);
-  const s2 = strPtr("placeholder");
-  new Uint32Array(mem.buffer, strsPtr + 8, 3).set([s0, s1, s2]);
-  const i32 = new Int32Array(mem.buffer, wordsPtr + 8, 20);
-  const f64 = new Float64Array(mem.buffer, wordsPtr + 8, 10);
+  const words = new BigInt64Array(10);
+  const i32 = new Int32Array(words.buffer, words.byteOffset, 20);
+  const f64 = new Float64Array(words.buffer, words.byteOffset, 10);
   i32[0] = 14; // OP_IME_INPUT
   i32[1] = 0;
   i32[2] = 1;
@@ -210,7 +201,7 @@ function emitImeFrame(idStr, valStr, padX = 8) {
   f64[7] = 14;
   i32[16] = 500; i32[17] = 0xff111111 | 0;
   i32[18] = 0xff888888 | 0; i32[19] = 0xff2563eb | 0;
-  capturedEnv.imports.crema_host_present(wordsPtr, 10, strsPtr, 3);
+  capturedEnv.imports.crema_host_present(words, 10, [idStr, valStr, "placeholder"], 3);
 }
 
 // 1. Initial focus via pointerdown -> pointerup: real padX=8, caret at index 3, AND selectionchange before rAF must NOT hide imeInput

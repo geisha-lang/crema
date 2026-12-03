@@ -1,6 +1,6 @@
 # Crema
 
-Declarative **UI & 2D Stage Framework** for [Geisha](https://github.com/geisha-lang/geisha.gsa), compiling the **exact same pure `.gsa` source** to both **WebAssembly (`wasm32` + HTML5 Canvas2D)** and **Native macOS (`arm64` Cocoa + CoreGraphics Quartz 2D)**.
+Declarative **UI & 2D Stage Framework** for [Geisha](https://github.com/geisha-lang/geisha.gsa), compiling the **exact same pure `.gsa` source** to both **WebAssembly GC (`wasm-gc` + HTML5 Canvas2D)** and **Native macOS (`arm64` Cocoa + CoreGraphics Quartz 2D)**.
 
 ## Architecture (`src/`)
 
@@ -10,7 +10,7 @@ Declarative **UI & 2D Stage Framework** for [Geisha](https://github.com/geisha-l
 | `crema.ui` | Clay-inspired two-pass Flexbox (`row`, `wrapRow`, `col`, `zstack`, `scrollView`, `SizeFixed` / `SizeFit` / `SizeGrow` / `SizePercent`), `instance Functor Element` (`fmap` component composition), neutral `themeLight()` / `themeDark()`, automatic scroll/hover/focus/IME management, and embedded `canvasStage` / `canvasInteractive` |
 | `crema.stage` | `Camera2D` (frame-rate-independent spring follow, zoom, trauma shake, `worldToScreen` ⇄ `screenToWorld`), keyframe tracks, **Hit-Stop** time dilation, **2-Bone Analytic IK** (`solveTwoBoneIk`), Catmull-Rom / Bezier tapered ribbons, and 2D particle bursts |
 | `crema.app` | TEA (`AppConfig model msg` + `Functor Cmd` with extensible `CmdPerform(() -> Void)` + pluggable `HostBridge` with zero-FFI `headlessHost()`) runtime: **dirty-driven 0%-idle redraw** when `appTick: None`, or **60fps simulation loop** when `appTick: Some(tickFn)` |
-| `crema.host` | Thin `envHost()` bindings connecting `crema.app.Runtime` to `wasm32` Web (`host/web/crema.js`) or `native` macOS (`host/native/crema_macos.m`) |
+| `crema.host` | Thin `envHost()` bindings connecting `crema.app.Runtime` to `wasm-gc` Web (`host/web/crema.js`) or `native` macOS (`host/native/crema_macos.m`) |
 
 ## Dual Hosts (`host/`)
 
@@ -30,7 +30,7 @@ geisha add github.com/geisha-lang/crema
 Build and test this repository:
 
 ```bash
-# Run headless framework test suite + build wasm32 & native macOS Studio showcase + native smoke test
+# Run headless framework test suite + build wasm-gc & native macOS Studio showcase + native smoke test
 make test
 
 # Or run unit tests directly with Geisha

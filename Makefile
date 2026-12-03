@@ -13,7 +13,7 @@ wasm: $(BUILD_DIR)/studio.wasm
 
 $(BUILD_DIR)/studio.wasm: src/*.gsa examples/studio/app.gsa host/web/crema.js
 	@mkdir -p "$(BUILD_DIR)"
-	cd "$(ROOT_DIR)/examples/studio" && "$(GEISHA)" build --target wasm32 -o "$(BUILD_DIR)/studio.wasm"
+	cd "$(ROOT_DIR)/examples/studio" && "$(GEISHA)" build --target wasm-gc -o "$(BUILD_DIR)/studio.wasm"
 
 native: $(BUILD_DIR)/crema-studio
 

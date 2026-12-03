@@ -5,7 +5,7 @@
 use std.option.{Option, Some, None}
 use std.list.{listLen, listRev, listAppend, listMap}
 use std.vec.{Vec, vecNew, vecPush, vecToList}
-use std.map.{StrMap, strMapGet}
+use std.map.{Map, mapGet}
 use std.control.{Functor, fmap}
 use crema.gfx.{
     Vec2, vec2, Rect, MkRect, rect, rectContains, rectIntersect,
@@ -447,7 +447,7 @@ pub verified def mapElement(f: a -> b, el: Element a): Element b = match el {
 }
 
 instance Functor Element {
-    def fmap(f, el) = mapElement(f, el)
+    def fmap(el, f) = mapElement(f, el)
 }
 
 // ============================================================================
@@ -671,7 +671,7 @@ pub data UiFrameCtx {
         ufPointerDown: Bool,
         ufHoveredKey: String,
         ufFocusedInput: String,
-        ufScrolls: StrMap Float,
+        ufScrolls: Map String Float,
     },
 }
 
@@ -1737,7 +1737,7 @@ verified def emitMeasured(
                 pushClippedHit(out.uoHits, mClip, bounds, "", "default", ActSwallow)
             } else ();
             let maxScroll = maxFloat(0.0, contentH - inner.rh);
-            let rawScroll = match strMapGet(out.uoCtx.ufScrolls, scrollId) {
+            let rawScroll = match mapGet(out.uoCtx.ufScrolls, scrollId) {
                 Some(v) -> v,
                 None -> if (stickDefault) scrollPinnedSentinel() else 0.0,
             };

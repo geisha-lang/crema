@@ -6,7 +6,7 @@
 use std.option.{Option, Some, None}
 use std.result.{Result, Ok, Err}
 use std.list.listLen
-use std.map.strMapNew
+use std.map.mapNew
 use std.buf.{bufNew, bufPushStr, bufToString}
 use std.str.{intToStr, floatToStr}
 use std.control.fmap
@@ -129,7 +129,7 @@ def testUiLayoutAndFunctor(): Result Void String = {
     ]);
     let tree: Element RootMsg = row([wFixed(800.0), hFixed(120.0), pad(10.0), gap(20.0)], [
         button(th, "left-fixed", "Fixed", Some(TopClicked)),
-        fmap(WrappedSub, subView),
+        fmap(subView, WrappedSub),
         scrollView("test-scroll", [wGrow(2.0), hFixed(80.0)],
             col([wGrow(1.0), gap(10.0)], [
                 button(th, "vis-btn", "Visible", Some(TopClicked)),
@@ -150,7 +150,7 @@ def testUiLayoutAndFunctor(): Result Void String = {
         ufPointerDown: false,
         ufHoveredKey: "",
         ufFocusedInput: "",
-        ufScrolls: strMapNew(),
+        ufScrolls: mapNew(),
     };
     let out = renderUiRoot(tree, fctx, dl);
     assertTrue("recorded 1 scroll zone with positive maxScroll", listLen(out.urScrolls) == 1)?;
@@ -221,7 +221,7 @@ def testWrapRowAlignmentAndRowOverflow(): Result Void String = {
         ufPointerDown: false,
         ufHoveredKey: "",
         ufFocusedInput: "",
-        ufScrolls: strMapNew(),
+        ufScrolls: mapNew(),
     };
 
     // 1. ElWrapRow with alignX(AlignMid): each line must be centered independently inside 180px

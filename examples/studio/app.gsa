@@ -1,7 +1,7 @@
 // Crema Interactive Studio Showcase (`examples/studio/app.gsa`).
 //
 // Compiles unchanged to BOTH:
-//   1. `wasm32` WebAssembly (`build/studio.wasm` + `host/web/crema.js`)
+//   1. `wasm-gc` WebAssembly (`build/studio.wasm` + `build/studio.mjs` + `host/web/crema.js`)
 //   2. `arm64-apple-macosx14.0` Native Cocoa/Quartz2D App (`build/crema-studio`)
 
 use std.option.{Option, Some, None}
@@ -494,8 +494,8 @@ def viewStudio(_vp: Rect, st: StudioModel): Element StudioMsg = {
                         mutedText(th, 11.5, "Isolated state")
                     ]),
                     row([wGrow(1.0), gap(10.0)], [
-                        fmap(EnergyParamMsg, viewParam(th, "eng", st.smEnergy)),
-                        fmap(SpeedParamMsg, viewParam(th, "spd", st.smSpeed))
+                        fmap(viewParam(th, "eng", st.smEnergy), EnergyParamMsg),
+                        fmap(viewParam(th, "spd", st.smSpeed), SpeedParamMsg)
                     ])
                 ]),
 
@@ -572,7 +572,7 @@ def studioAppConfig(dark: Bool): AppConfig StudioModel StudioMsg = MkAppConfig {
 }
 
 // ============================================================================
-// 5. Exported Host Entry Points (Shared by `wasm32` Web & `native` macOS Hosts)
+// 5. Exported Host Entry Points (Shared by `wasm-gc` Web & `native` macOS Hosts)
 // ============================================================================
 
 def globalRuntime: Cell (Option (Runtime StudioModel StudioMsg)) = cellNew(None)
